@@ -63,15 +63,20 @@ export const sidebarNavGroups: NavGroup[] = [
                 roles: ['admin'],
             },
             {
-                title: "FAQ",
-                url: "/admin/faq",
-                icon: "ri-question-answer-line",
+                title: "Comentários",
+                url: "/admin/comentarios",
+                icon: "ri-chat-3-line",
             },
         ],
     },
     {
         label: "Ferramentas",
         items: [
+            {
+                title: "FAQ",
+                url: "/admin/faq",
+                icon: "ri-question-answer-line",
+            },
             {
                 title: "Transcrições",
                 url: "/admin/transcricoes",

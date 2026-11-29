@@ -10,6 +10,7 @@ import { EventPage } from "@/pages/events/EventPage";
 import { FilesPage } from "@/pages/files";
 import { TranscriptsPage } from "@/pages/transcripts";
 import { FAQPage } from "@/pages/faq";
+import { CommentsPage } from "@/pages/comments";
 import { SettingsGeneralPage, IntegrationsPage, AIPage } from "@/pages/settings";
 import { UsersPage } from "@/pages/settings/UsersPage";
 import { CustomizationPage } from "@/pages/customization";
@@ -64,6 +65,7 @@ export function AdminRoutes({ platformName }: AdminRoutesProps) {
                 <Route path="promocoes" element={<PromotePage />} />
                 <Route path="eventos" element={<EventPage />} />
                 <Route path="faq" element={<FAQPage />} />
+                <Route path="comentarios" element={<CommentsPage />} />
                 <Route path="transcricoes" element={<TranscriptsPage />} />
                 <Route path="arquivos" element={<FilesPage />} />
 

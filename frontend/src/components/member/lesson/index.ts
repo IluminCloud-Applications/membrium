@@ -10,3 +10,4 @@ export { LessonModulesDrawer } from "./LessonModulesDrawer";
 export { LessonMobileNav } from "./LessonMobileNav";
 export { LessonAttachmentsModal } from "./LessonAttachmentsModal";
 export { LessonPdfEmbed } from "./LessonPdfEmbed";
+export { LessonComments } from "./LessonComments";

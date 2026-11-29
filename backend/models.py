@@ -422,6 +422,30 @@ class StudentActivityLog(db.Model):
             return None
 
 
+class LessonComment(db.Model):
+    """Comentários dos alunos nas aulas com fluxo de moderação (revisão)."""
+    __tablename__ = 'lesson_comment'
+
+    id = db.Column(db.Integer, primary_key=True)
+    lesson_id = db.Column(db.Integer, db.ForeignKey('lesson.id', ondelete='CASCADE'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('student.id', ondelete='CASCADE'), nullable=False, index=True)
+    content = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default='pending', index=True)  # 'pending', 'approved', 'rejected'
+    reviewed_by = db.Column(db.Integer, db.ForeignKey('admin.id', ondelete='SET NULL'), nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    __table_args__ = (
+        db.Index('idx_lesson_comment_lesson_status', 'lesson_id', 'status', 'created_at'),
+        db.Index('idx_lesson_comment_status_created', 'status', 'created_at'),
+    )
+
+    lesson = db.relationship('Lesson', backref=db.backref('comments', lazy=True, cascade="all, delete-orphan"))
+    student = db.relationship('Student', backref=db.backref('comments', lazy=True, cascade="all, delete-orphan"))
+    reviewer = db.relationship('Admin', foreign_keys=[reviewed_by])
+
+
 def init_db(app):
     db.init_app(app)
     with app.app_context():

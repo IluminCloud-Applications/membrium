@@ -9,6 +9,8 @@ import type {
     MemberShowcaseItem,
     MemberActivePromotion,
     MemberActiveEvent,
+    MemberLessonComment,
+    MemberLessonCommentsResponse,
 } from "@/types/member";
 import type { ApiResponse } from "@/types/api";
 
@@ -117,4 +119,20 @@ export const memberService = {
     /** Track event link click */
     trackEventClick: (eventId: number, preview?: boolean) =>
         apiClient.post<ApiResponse>(withPreview(`/member/events/${eventId}/click`, preview), {}),
+
+    /* ======= COMMENTS (Comentários nas aulas) ======= */
+
+    /** Get comments for a lesson (if enabled) */
+    getLessonComments: (lessonId: number, preview?: boolean) =>
+        apiClient.get<MemberLessonCommentsResponse>(
+            withPreview(`/member/lessons/${lessonId}/comments`, preview)
+        ),
+
+    /** Post a new comment on a lesson */
+    createLessonComment: (lessonId: number, content: string) =>
+        apiClient.post<MemberLessonComment>(`/member/lessons/${lessonId}/comments`, { content }),
+
+    /** Delete own comment */
+    deleteLessonComment: (commentId: number) =>
+        apiClient.delete<ApiResponse>(`/member/comments/${commentId}`),
 };

@@ -106,6 +106,15 @@ function LessonRow({ lesson }: { lesson: FAQPendingLesson }) {
 }
 
 function StatusBadge({ lesson }: { lesson: FAQPendingLesson }) {
+    if (lesson.hasFaq) {
+        return (
+            <Badge variant="secondary" className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                <i className="ri-checkbox-circle-line mr-1" />
+                Com FAQ
+            </Badge>
+        );
+    }
+
     if (!lesson.canGenerate) {
         return (
             <Badge variant="outline" className="text-[10px] text-muted-foreground border-dashed" title="Adicione uma transcrição manual para gerar FAQ">

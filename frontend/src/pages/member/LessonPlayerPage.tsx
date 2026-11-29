@@ -16,6 +16,7 @@ import {
     LessonMobileNav,
     LessonAttachmentsModal,
     LessonPdfEmbed,
+    LessonComments,
 } from "@/components/member/lesson";
 import { MemberHeader } from "@/components/member";
 import type { MemberShowcaseItem, MemberLessonDocument } from "@/types/member";
@@ -171,6 +172,18 @@ export function LessonPlayerPage() {
                                     setInitialDoc(doc);
                                     setAttachmentsModalOpen(true);
                                 }} 
+                            />
+
+                            {/* Lesson Comments (only rendered when enabled in admin) */}
+                            <LessonComments
+                                lessonId={currentLesson.id}
+                                studentName={studentName}
+                                isPreview={isPreview}
+                                hasPreviousContent={Boolean(
+                                    currentLesson.description ||
+                                    (currentLesson.documents?.length ?? 0) > 0 ||
+                                    (currentLesson.faqs?.length ?? 0) > 0
+                                )}
                             />
                         </div>
 

@@ -198,3 +198,21 @@ export interface MemberActiveEvent {
     callLink: string;
     eventDate: string;
 }
+
+/* ============================================
+   LESSON COMMENTS — Member area
+   ============================================ */
+
+export interface MemberLessonComment {
+    id: number;
+    lessonId: number;
+    studentName: string;
+    isOwn: boolean;
+    content: string;
+    createdAt: string | null;
+}
+
+export interface MemberLessonCommentsResponse {
+    enabled: boolean;
+    comments: MemberLessonComment[];
+}

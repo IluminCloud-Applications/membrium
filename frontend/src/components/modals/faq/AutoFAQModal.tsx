@@ -73,6 +73,11 @@ export function AutoFAQModal({
         [lessons]
     );
 
+    const allHaveFaq = useMemo(
+        () => lessons.length > 0 && lessons.every((l) => l.hasFaq),
+        [lessons]
+    );
+
     const stats = useMemo(() => ({
         total: lessons.length,
         processable: processable.length,
@@ -81,10 +86,8 @@ export function AutoFAQModal({
     }), [lessons, processable, withoutFaq, blocked]);
 
     function handleStart() {
-        if (processable.length === 0 || !ai.model) return;
-        // Only generate for lessons without FAQ (avoid overwriting existing)
-        const targets = withoutFaq.length > 0 ? withoutFaq : processable;
-        onStartGeneration(targets, ai.provider, ai.model);
+        if (withoutFaq.length === 0 || !ai.model) return;
+        onStartGeneration(withoutFaq, ai.provider, ai.model);
         onOpenChange(false);
     }
 
@@ -127,6 +130,16 @@ export function AutoFAQModal({
                         variant="blocked"
                     />
                 </div>
+
+                {/* All lessons have FAQ note */}
+                {!loading && allHaveFaq && (
+                    <div className="flex items-start gap-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-3 py-2.5 text-xs text-emerald-700 dark:text-emerald-400">
+                        <i className="ri-checkbox-circle-line mt-0.5 flex-shrink-0" />
+                        <span>
+                            Todas as aulas já possuem FAQ cadastrado.
+                        </span>
+                    </div>
+                )}
 
                 {/* Info note */}
                 {stats.blocked > 0 && (
@@ -174,10 +187,24 @@ export function AutoFAQModal({
                     <Button
                         onClick={handleStart}
                         className="btn-brand"
-                        disabled={stats.processable === 0 || !ai.model}
+                        disabled={stats.withoutFaq === 0 || !ai.model}
                     >
-                        <i className="ri-play-line mr-1" />
-                        Gerar FAQ para {withoutFaq.length > 0 ? withoutFaq.length : processable.length} aula{(withoutFaq.length || processable.length) !== 1 ? "s" : ""}
+                        {allHaveFaq ? (
+                            <>
+                                <i className="ri-checkbox-circle-line mr-1" />
+                                Todas as aulas já possuem FAQ
+                            </>
+                        ) : stats.withoutFaq === 0 ? (
+                            <>
+                                <i className="ri-play-line mr-1" />
+                                Nenhuma aula pendente processável
+                            </>
+                        ) : (
+                            <>
+                                <i className="ri-play-line mr-1" />
+                                Gerar FAQ para {stats.withoutFaq} aula{stats.withoutFaq !== 1 ? "s" : ""}
+                            </>
+                        )}
                     </Button>
                 </DialogFooter>
             </DialogContent>
