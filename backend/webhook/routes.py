@@ -15,6 +15,7 @@ from .platforms.kirvano import parse_kirvano
 from .platforms.lastlink import parse_lastlink
 from .platforms.activecampaign import parse_activecampaign
 from .platforms.hubla import parse_hubla
+from .platforms.cakto import parse_cakto
 from .core import process_student
 from .combo import process_combo_student
 import logging
@@ -35,6 +36,7 @@ PLATFORM_PARSERS = {
     'kirvano': parse_kirvano,
     'lastlink': parse_lastlink,
     'hubla': parse_hubla,
+    'cakto': parse_cakto,
 }
 
 # Lista de plataformas suportadas (para o frontend)
@@ -49,6 +51,7 @@ SUPPORTED_PLATFORMS = [
     {'id': 'cartpanda', 'name': 'CartPanda', 'logo': '/platforms/cartpanda.svg'},
     {'id': 'activecampaign', 'name': 'ActiveCampaign', 'logo': '/platforms/active.png'},
     {'id': 'hubla', 'name': 'Hubla', 'logo': '/platforms/hubla.png'},
+    {'id': 'cakto', 'name': 'Cakto', 'logo': '/platforms/cakto.webp'},
     {'id': 'manual', 'name': 'API (n8n)', 'logo': '/platforms/n8n.webp'},
 ]
 

@@ -93,6 +93,7 @@ export const PLATFORM_CONFIG: Record<string, { name: string; logo?: string; icon
     cartpanda: { name: "CartPanda", logo: "/platforms/cartpanda.svg" },
     activecampaign: { name: "Active", logo: "/platforms/active.png" },
     hubla: { name: "Hubla", logo: "/platforms/hubla.png" },
+    cakto: { name: "Cakto", logo: "/platforms/cakto.webp" },
     manual: { name: "Manual", icon: "ri-user-add-line" },
 };
 

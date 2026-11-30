@@ -9,6 +9,7 @@ from .kirvano import parse_kirvano
 from .lastlink import parse_lastlink
 from .activecampaign import parse_activecampaign
 from .hubla import parse_hubla
+from .cakto import parse_cakto
 
 __all__ = [
     'parse_manual',
@@ -22,4 +23,5 @@ __all__ = [
     'parse_lastlink',
     'parse_activecampaign',
     'parse_hubla',
+    'parse_cakto',
 ]
