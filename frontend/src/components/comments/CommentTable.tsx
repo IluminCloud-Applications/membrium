@@ -31,6 +31,7 @@ interface CommentTableProps {
     onUpdateStatus: (id: number, status: CommentStatus) => void;
     onDelete: (item: AdminCommentItem) => void;
     onInspect: (item: AdminCommentItem) => void;
+    onReply: (item: AdminCommentItem) => void;
 }
 
 const STATUS_BADGE_CLASSES: Record<CommentStatus, string> = {
@@ -51,6 +52,7 @@ export function CommentTable({
     onUpdateStatus,
     onDelete,
     onInspect,
+    onReply,
 }: CommentTableProps) {
     if (isLoading) {
         return (
@@ -118,11 +120,19 @@ export function CommentTable({
                                     type="button"
                                     onClick={() => onInspect(item)}
                                     className="text-left group/text max-w-[340px] block"
-                                    title="Clique para ver o comentário completo"
+                                    title="Clique para ver o comentário completo e responder"
                                 >
                                     <p className="text-sm text-foreground/90 line-clamp-2 group-hover/text:text-primary transition-colors">
                                         {item.content}
                                     </p>
+                                    {item.adminReply && (
+                                        <p className="mt-1 flex items-center gap-1 text-xs text-primary/90 truncate">
+                                            <i className="ri-reply-line shrink-0" />
+                                            <span className="truncate">
+                                                Respondido: {item.adminReply}
+                                            </span>
+                                        </p>
+                                    )}
                                 </button>
                             </TableCell>
 
@@ -145,6 +155,26 @@ export function CommentTable({
                             {/* Actions */}
                             <TableCell className="text-right pr-6 px-4">
                                 <div className="flex items-center justify-end gap-1">
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className={`h-8 w-8 ${
+                                                    item.adminReply
+                                                        ? "text-primary hover:text-primary hover:bg-primary/10"
+                                                        : "text-muted-foreground hover:text-primary hover:bg-primary/10"
+                                                }`}
+                                                onClick={() => onReply(item)}
+                                            >
+                                                <i className="ri-reply-line text-base" />
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            {item.adminReply ? "Editar resposta" : "Responder comentário"}
+                                        </TooltipContent>
+                                    </Tooltip>
+
                                     {item.status !== "approved" && (
                                         <Tooltip>
                                             <TooltipTrigger asChild>
@@ -190,6 +220,13 @@ export function CommentTable({
                                             >
                                                 <i className="ri-eye-line" />
                                                 Ver completo
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem
+                                                onClick={() => onReply(item)}
+                                                className="rounded-lg gap-2 text-primary"
+                                            >
+                                                <i className="ri-reply-line" />
+                                                {item.adminReply ? "Editar resposta" : "Responder"}
                                             </DropdownMenuItem>
                                             {item.status !== "approved" && (
                                                 <DropdownMenuItem

@@ -433,6 +433,9 @@ class LessonComment(db.Model):
     status = db.Column(db.String(20), nullable=False, default='pending', index=True)  # 'pending', 'approved', 'rejected'
     reviewed_by = db.Column(db.Integer, db.ForeignKey('admin.id', ondelete='SET NULL'), nullable=True)
     reviewed_at = db.Column(db.DateTime, nullable=True)
+    admin_reply = db.Column(db.Text, nullable=True)
+    replied_by = db.Column(db.Integer, db.ForeignKey('admin.id', ondelete='SET NULL'), nullable=True)
+    replied_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -444,6 +447,7 @@ class LessonComment(db.Model):
     lesson = db.relationship('Lesson', backref=db.backref('comments', lazy=True, cascade="all, delete-orphan"))
     student = db.relationship('Student', backref=db.backref('comments', lazy=True, cascade="all, delete-orphan"))
     reviewer = db.relationship('Admin', foreign_keys=[reviewed_by])
+    replier = db.relationship('Admin', foreign_keys=[replied_by])
 
 
 def init_db(app):

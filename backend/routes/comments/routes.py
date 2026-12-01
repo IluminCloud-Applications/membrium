@@ -31,6 +31,16 @@ def _serialize_admin_comment(comment: LessonComment, student: Student, lesson: L
         'status': comment.status,
         'createdAt': comment.created_at.isoformat() if comment.created_at else None,
         'reviewedAt': comment.reviewed_at.isoformat() if comment.reviewed_at else None,
+        'adminReply': comment.admin_reply,
+        'repliedAt': comment.replied_at.isoformat() if comment.replied_at else None,
+        'repliedBy': (
+            {
+                'id': comment.replier.id,
+                'name': comment.replier.name or comment.replier.platform_name or 'Equipe',
+            }
+            if comment.replier
+            else None
+        ),
         'student': {
             'id': student.id,
             'name': student.name,
@@ -102,6 +112,7 @@ def list_comments():
         query = query.filter(
             or_(
                 LessonComment.content.ilike(like_term),
+                LessonComment.admin_reply.ilike(like_term),
                 Student.name.ilike(like_term),
                 Student.email.ilike(like_term),
                 Lesson.title.ilike(like_term),
@@ -172,6 +183,49 @@ def update_comment_status(comment_id):
         'success': True,
         'id': comment.id,
         'status': comment.status,
+    })
+
+
+@comments_bp.route('/<int:comment_id>/reply', methods=['PUT'])
+@admin_required
+def update_comment_reply(comment_id):
+    comment = LessonComment.query.get_or_404(comment_id)
+    data = request.get_json() or {}
+    reply_text = (data.get('reply') or '').strip()
+    approve = bool(data.get('approve', False))
+
+    if len(reply_text) > 2000:
+        return jsonify({'error': 'A resposta deve ter no máximo 2000 caracteres'}), 400
+
+    if reply_text:
+        comment.admin_reply = reply_text
+        comment.replied_by = session['user_id']
+        comment.replied_at = datetime.utcnow()
+        if approve and comment.status != 'approved':
+            comment.status = 'approved'
+            comment.reviewed_by = session['user_id']
+            comment.reviewed_at = datetime.utcnow()
+    else:
+        comment.admin_reply = None
+        comment.replied_by = None
+        comment.replied_at = None
+
+    db.session.commit()
+
+    return jsonify({
+        'success': True,
+        'id': comment.id,
+        'status': comment.status,
+        'adminReply': comment.admin_reply,
+        'repliedAt': comment.replied_at.isoformat() if comment.replied_at else None,
+        'repliedBy': (
+            {
+                'id': comment.replier.id,
+                'name': comment.replier.name or comment.replier.platform_name or 'Equipe',
+            }
+            if comment.replier
+            else None
+        ),
     })
 
 

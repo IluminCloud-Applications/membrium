@@ -3,6 +3,9 @@ import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import {
     Dialog,
     DialogContent,
@@ -40,7 +43,16 @@ export function CommentsPage() {
 
     // Modals
     const [inspectItem, setInspectItem] = useState<AdminCommentItem | null>(null);
+    const [replyText, setReplyText] = useState("");
+    const [approveOnReply, setApproveOnReply] = useState(true);
+    const [savingReply, setSavingReply] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<AdminCommentItem | null>(null);
+
+    function openInspectModal(item: AdminCommentItem) {
+        setInspectItem(item);
+        setReplyText(item.adminReply ?? "");
+        setApproveOnReply(item.status === "pending");
+    }
 
     const loadData = useCallback(async () => {
         try {
@@ -115,6 +127,28 @@ export function CommentsPage() {
             loadData();
         } catch {
             toast.error("Erro ao atualizar status do comentário");
+        }
+    }
+
+    async function handleSaveReply(clear = false) {
+        if (!inspectItem || savingReply) return;
+        const text = clear ? "" : replyText.trim();
+        if (!clear && !text) return;
+
+        try {
+            setSavingReply(true);
+            await commentService.reply(
+                inspectItem.id,
+                text,
+                !clear && inspectItem.status !== "approved" && approveOnReply
+            );
+            toast.success(clear ? "Resposta removida." : "Resposta enviada!");
+            setInspectItem(null);
+            loadData();
+        } catch (err: any) {
+            toast.error(err?.message || "Erro ao salvar resposta");
+        } finally {
+            setSavingReply(false);
         }
     }
 
@@ -211,7 +245,8 @@ export function CommentsPage() {
                 isLoading={isLoading}
                 onUpdateStatus={handleUpdateStatus}
                 onDelete={(item) => setDeleteTarget(item)}
-                onInspect={(item) => setInspectItem(item)}
+                onInspect={openInspectModal}
+                onReply={openInspectModal}
             />
 
             {/* Empty State */}
@@ -270,13 +305,13 @@ export function CommentsPage() {
                 </div>
             )}
 
-            {/* Inspect Comment Modal */}
+            {/* Inspect & Reply Comment Modal */}
             <Dialog open={!!inspectItem} onOpenChange={() => setInspectItem(null)}>
                 <DialogContent className="sm:max-w-lg rounded-2xl">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
                             <i className="ri-chat-3-line text-primary" />
-                            Detalhes do Comentário
+                            Comentário & Resposta
                         </DialogTitle>
                         <DialogDescription>
                             {inspectItem?.course.name} · {inspectItem?.lesson.title}
@@ -300,15 +335,71 @@ export function CommentsPage() {
                             <div className="rounded-xl border bg-muted/40 p-4 text-sm whitespace-pre-wrap leading-relaxed">
                                 {inspectItem.content}
                             </div>
+
+                            <div className="space-y-2 pt-1">
+                                <div className="flex items-center justify-between">
+                                    <Label htmlFor="admin-reply-textarea" className="text-sm font-medium flex items-center gap-1.5">
+                                        <i className="ri-reply-line text-primary" />
+                                        Resposta da Equipe
+                                    </Label>
+                                    {inspectItem.repliedBy && (
+                                        <span className="text-xs text-muted-foreground">
+                                            Respondido por {inspectItem.repliedBy.name}
+                                        </span>
+                                    )}
+                                </div>
+                                <Textarea
+                                    id="admin-reply-textarea"
+                                    placeholder="Escreva uma resposta que aparecerá abaixo do comentário na área de membros..."
+                                    value={replyText}
+                                    onChange={(e) => setReplyText(e.target.value)}
+                                    maxLength={2000}
+                                    rows={3}
+                                    disabled={savingReply}
+                                />
+                                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                    <span>Visível para os alunos na área de membros</span>
+                                    <span>{replyText.length}/2000</span>
+                                </div>
+
+                                {inspectItem.status !== "approved" && (
+                                    <div className="flex items-center gap-2 pt-1">
+                                        <Checkbox
+                                            id="approve-on-reply"
+                                            checked={approveOnReply}
+                                            onCheckedChange={(checked) => setApproveOnReply(Boolean(checked))}
+                                            disabled={savingReply}
+                                        />
+                                        <Label
+                                            htmlFor="approve-on-reply"
+                                            className="text-xs font-normal text-muted-foreground cursor-pointer"
+                                        >
+                                            Aprovar comentário automaticamente ao enviar resposta
+                                        </Label>
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     )}
 
-                    <DialogFooter className="gap-2 sm:gap-2">
+                    <DialogFooter className="flex-wrap gap-2 sm:gap-2">
+                        {inspectItem?.adminReply && (
+                            <Button
+                                variant="ghost"
+                                className="text-muted-foreground hover:text-destructive mr-auto"
+                                onClick={() => handleSaveReply(true)}
+                                disabled={savingReply}
+                            >
+                                <i className="ri-delete-bin-line mr-1" />
+                                Remover resposta
+                            </Button>
+                        )}
                         {inspectItem && inspectItem.status !== "rejected" && (
                             <Button
                                 variant="outline"
                                 className="text-rose-600 hover:text-rose-700"
                                 onClick={() => handleUpdateStatus(inspectItem.id, "rejected")}
+                                disabled={savingReply}
                             >
                                 <i className="ri-close-line mr-1" />
                                 Rejeitar
@@ -316,13 +407,32 @@ export function CommentsPage() {
                         )}
                         {inspectItem && inspectItem.status !== "approved" && (
                             <Button
-                                className="btn-brand"
+                                variant="outline"
+                                className="text-emerald-600 hover:text-emerald-700"
                                 onClick={() => handleUpdateStatus(inspectItem.id, "approved")}
+                                disabled={savingReply}
                             >
                                 <i className="ri-check-line mr-1" />
                                 Aprovar
                             </Button>
                         )}
+                        <Button
+                            className="btn-brand"
+                            onClick={() => handleSaveReply(false)}
+                            disabled={savingReply || !replyText.trim()}
+                        >
+                            {savingReply ? (
+                                <>
+                                    <i className="ri-loader-4-line animate-spin mr-1" />
+                                    Salvando...
+                                </>
+                            ) : (
+                                <>
+                                    <i className="ri-send-plane-2-line mr-1" />
+                                    {inspectItem?.adminReply ? "Atualizar resposta" : "Enviar resposta"}
+                                </>
+                            )}
+                        </Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>

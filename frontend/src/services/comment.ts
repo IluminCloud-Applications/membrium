@@ -32,6 +32,16 @@ export const commentService = {
             { status }
         ),
 
+    reply: (commentId: number, reply: string, approve = false) =>
+        apiClient.put<{
+            success: boolean;
+            id: number;
+            status: CommentStatus;
+            adminReply: string | null;
+            repliedAt: string | null;
+            repliedBy: { id: number; name: string } | null;
+        }>(`/comments/${commentId}/reply`, { reply, approve }),
+
     delete: (commentId: number) =>
         apiClient.delete<{ success: boolean }>(`/comments/${commentId}`),
 };

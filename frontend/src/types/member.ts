@@ -203,6 +203,12 @@ export interface MemberActiveEvent {
    LESSON COMMENTS — Member area
    ============================================ */
 
+export interface MemberLessonCommentReply {
+    content: string;
+    authorName: string;
+    repliedAt: string | null;
+}
+
 export interface MemberLessonComment {
     id: number;
     lessonId: number;
@@ -210,6 +216,7 @@ export interface MemberLessonComment {
     isOwn: boolean;
     content: string;
     createdAt: string | null;
+    reply?: MemberLessonCommentReply | null;
 }
 
 export interface MemberLessonCommentsResponse {

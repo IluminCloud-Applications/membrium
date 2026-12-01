@@ -12,6 +12,17 @@ MAX_COMMENT_LENGTH = 2000
 
 
 def _serialize_member_comment(comment: LessonComment, student_name: str, current_student_id: int | None):
+    reply_data = None
+    if comment.admin_reply:
+        replier_name = 'Equipe'
+        if comment.replier and comment.replier.platform_name:
+            replier_name = comment.replier.platform_name
+        reply_data = {
+            'content': comment.admin_reply,
+            'authorName': replier_name,
+            'repliedAt': comment.replied_at.isoformat() if comment.replied_at else None,
+        }
+
     return {
         'id': comment.id,
         'lessonId': comment.lesson_id,
@@ -19,6 +30,7 @@ def _serialize_member_comment(comment: LessonComment, student_name: str, current
         'isOwn': current_student_id is not None and comment.student_id == current_student_id,
         'content': comment.content,
         'createdAt': comment.created_at.isoformat() if comment.created_at else None,
+        'reply': reply_data,
     }
 
 

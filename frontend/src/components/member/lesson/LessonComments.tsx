@@ -187,6 +187,24 @@ export function LessonComments({
                                         )}
                                     </div>
                                     <p className="lesson-comment-text">{comment.content}</p>
+
+                                    {comment.reply && (
+                                        <div className="lesson-comment-reply">
+                                            <div className="lesson-comment-reply-header">
+                                                <span className="lesson-comment-reply-badge">
+                                                    <i className="ri-shield-check-line" />
+                                                    {comment.reply.authorName || "Equipe"}
+                                                </span>
+                                                <span className="lesson-comment-dot">·</span>
+                                                <span className="lesson-comment-time">
+                                                    {formatRelativeDate(comment.reply.repliedAt)}
+                                                </span>
+                                            </div>
+                                            <p className="lesson-comment-reply-text">
+                                                {comment.reply.content}
+                                            </p>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         ))}

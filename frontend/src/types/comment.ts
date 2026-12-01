@@ -6,6 +6,12 @@ export interface AdminCommentItem {
     status: CommentStatus;
     createdAt: string | null;
     reviewedAt: string | null;
+    adminReply: string | null;
+    repliedAt: string | null;
+    repliedBy: {
+        id: number;
+        name: string;
+    } | null;
     student: {
         id: number;
         name: string;
