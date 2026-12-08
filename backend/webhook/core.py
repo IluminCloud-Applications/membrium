@@ -5,7 +5,7 @@ Responsável por adicionar/remover alunos do curso e disparar notificações.
 from flask import request, jsonify
 from models import db, Course, Student
 from werkzeug.security import generate_password_hash
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from integrations import dispatch_notifications
 from db.integration_helpers import get_integration
 from integrations.utils.url_helper import ensure_https, sanitize_notification_urls
@@ -307,13 +307,19 @@ def process_student(nome, email, course_id, add=True, password=None, phone=None,
         phone: Telefone (opcional)
         extra_data: Dados extras da plataforma (opcional)
     """
+    email = (email or '').strip().lower()[:120]
+    nome = (nome or '').strip()[:120] or 'Aluno'
+    phone = str(phone).strip()[:20] or None if phone else None
+    if not email:
+        return jsonify({'error': 'Email é obrigatório'}), 400
+
     logger.info(f"Processando estudante: {nome} ({email}), Ação: {'Adicionar' if add else 'Remover'}")
 
     course = Course.query.get(course_id)
     if not course:
         return jsonify({'error': 'Curso não encontrado'}), 404
 
-    student = Student.query.filter_by(email=email).first()
+    student = Student.query.filter(db.func.lower(Student.email) == email).first()
 
     if not student and add:
         _, signup_config = get_integration('student_signup')
@@ -386,7 +392,8 @@ def _add_student_to_course(student, course, password, phone=None, extra_data=Non
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
-        return jsonify({'message': 'Estudante já está no curso'}), 200
+        logger.info(f"Estudante {student.email} já está matriculado no curso '{course.name}'; notificações não reenviadas.")
+        return jsonify({'message': 'Estudante já está no curso', 'already_enrolled': True}), 200
 
     try:
         db.session.commit()
@@ -394,17 +401,23 @@ def _add_student_to_course(student, course, password, phone=None, extra_data=Non
             logger.info(f"Estudante adicionado ao curso + bônus: {', '.join(added_bonus)}")
         else:
             logger.info("Estudante adicionado ao curso com sucesso")
-    except IntegrityError:
+    except (IntegrityError, SQLAlchemyError) as e:
         db.session.rollback()
+        logger.exception(f"Erro ao salvar matrícula do estudante {student.email}: {e}")
         return jsonify({'error': 'Erro ao salvar os dados'}), 500
 
     # ─── Disparar notificações (email + whatsapp) ─────────────────
-    _trigger_notifications(student, course, password, phone)
+    try:
+        notification_results = _trigger_notifications(student, course, password, phone)
+    except Exception as e:
+        logger.exception(f"Estudante {student.email} matriculado, mas falhou ao disparar notificações: {e}")
+        notification_results = {'error': str(e)}
 
     bonus_msg = f" + {len(added_bonus)} bônus" if added_bonus else ""
     return jsonify({
         'message': f'Estudante adicionado ao curso com sucesso{bonus_msg}',
         'bonus_courses': added_bonus,
+        'notifications': notification_results,
     }), 200
 
 
@@ -485,6 +498,7 @@ def _trigger_notifications(student, course, password, phone=None):
     )
 
     logger.info(f"Resultados das notificações: {results}")
+    return results
 
 
 def _get_base_url():

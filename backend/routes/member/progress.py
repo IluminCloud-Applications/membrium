@@ -42,7 +42,7 @@ def mark_lesson_complete(student, lesson_id):
         db.session.commit()
 
         from models import StudentActivityLog
-        module_name = lesson.module.title if lesson.module else None
+        module_name = lesson.module.name if lesson.module else None
         StudentActivityLog.log(
             student_id=student.id,
             action='complete_lesson',
@@ -70,7 +70,7 @@ def unmark_lesson_complete(student, lesson_id):
         db.session.commit()
 
         from models import StudentActivityLog
-        module_name = lesson.module.title if lesson.module else None
+        module_name = lesson.module.name if lesson.module else None
         StudentActivityLog.log(
             student_id=student.id,
             action='uncomplete_lesson',

@@ -5,7 +5,7 @@ Adiciona ou remove o aluno de todos os cursos que compõem a oferta.
 from flask import jsonify
 from models import db, Course, Student, CourseCombo
 from werkzeug.security import generate_password_hash
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from integrations import dispatch_notifications
 from db.integration_helpers import get_integration
 from integrations.utils.url_helper import sanitize_notification_urls
@@ -19,9 +19,15 @@ def process_combo_student(nome, email, combo, add=True, password=None, phone=Non
     """
     Processa adição ou remoção de estudante em todos os cursos do combo.
     """
+    email = (email or '').strip().lower()[:120]
+    nome = (nome or '').strip()[:120] or 'Aluno'
+    phone = str(phone).strip()[:20] or None if phone else None
+    if not email:
+        return jsonify({'error': 'Email é obrigatório'}), 400
+
     logger.info(f"Processando estudante em combo '{combo.name}': {nome} ({email}), Ação: {'Adicionar' if add else 'Remover'}")
 
-    student = Student.query.filter_by(email=email).first()
+    student = Student.query.filter(db.func.lower(Student.email) == email).first()
 
     if not student and add:
         _, signup_config = get_integration('student_signup')
@@ -105,21 +111,28 @@ def _add_student_to_combo(student, combo, password, phone=None, extra_data=None)
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
-        return jsonify({'message': f'Estudante já está matriculado nos cursos do combo {combo.name}'}), 200
+        logger.info(f"Estudante {student.email} já está matriculado no combo '{combo.name}'; notificações não reenviadas.")
+        return jsonify({'message': f'Estudante já está matriculado nos cursos do combo {combo.name}', 'already_enrolled': True}), 200
 
     try:
         db.session.commit()
         logger.info(f"Estudante adicionado aos cursos do combo: {', '.join(added_courses)}")
-    except IntegrityError:
+    except (IntegrityError, SQLAlchemyError) as e:
         db.session.rollback()
+        logger.exception(f"Erro ao salvar matrícula do combo para {student.email}: {e}")
         return jsonify({'error': 'Erro ao salvar os dados do combo'}), 500
 
     # Disparar notificações de boas-vindas informando o nome do Combo
-    _trigger_combo_notifications(student, combo, password, phone)
+    try:
+        notification_results = _trigger_combo_notifications(student, combo, password, phone)
+    except Exception as e:
+        logger.exception(f"Estudante {student.email} matriculado no combo, mas falhou ao disparar notificações: {e}")
+        notification_results = {'error': str(e)}
 
     return jsonify({
         'message': f'Estudante matriculado com sucesso no combo "{combo.name}" ({len(added_courses)} cursos liberados)',
         'added_courses': added_courses,
+        'notifications': notification_results,
     }), 200
 
 
@@ -210,3 +223,4 @@ def _trigger_combo_notifications(student, combo, password, phone=None):
     )
 
     logger.info(f"Resultados das notificações de combo: {results}")
+    return results

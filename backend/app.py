@@ -1,6 +1,13 @@
 import os
+import logging
 from flask import Flask
 from flask_cors import CORS
+
+if not logging.getLogger().handlers:
+    logging.basicConfig(
+        level=logging.INFO,
+        format='[%(asctime)s] %(levelname)s in %(name)s: %(message)s',
+    )
 from db.database import init_db, create_all_tables, run_migrations
 from db.utils import ensure_upload_directory
 from services.event_scheduler import start_scheduler

@@ -3,7 +3,7 @@ Rotas de webhook — ponto de entrada para todas as plataformas.
 Registra as URLs e despacha para o processador correto.
 """
 from flask import Blueprint, request, jsonify
-from models import Course, CourseCombo
+from models import db, Course, CourseCombo
 from .platforms.manual import parse_manual
 from .platforms.payt import parse_payt
 from .platforms.cartpanda import parse_cartpanda
@@ -91,43 +91,48 @@ def receive_webhook(platform, uuid):
     if not parser:
         return jsonify({'error': 'Plataforma não suportada'}), 400
 
-    data = request.json
-    if not data:
+    data = request.get_json(force=True, silent=True)
+    if not isinstance(data, dict) or not data:
         return jsonify({'error': 'Dados da requisição não encontrados'}), 400
 
-    target_name = course.name if course else (combo.name if combo else 'N/A')
-    event_name = data.get('Event') or data.get('event') or data.get('order_status') or data.get('type') or 'N/A'
-    logger.info(f"[Webhook {platform.upper()}] Recebido para '{target_name}' (uuid={uuid}), evento={event_name}")
+    try:
+        target_name = course.name if course else (combo.name if combo else 'N/A')
+        event_name = data.get('Event') or data.get('event') or data.get('order_status') or data.get('type') or 'N/A'
+        logger.info(f"[Webhook {platform.upper()}] Recebido para '{target_name}' (uuid={uuid}), evento={event_name}")
 
-    # Parseia os dados (cada plataforma normaliza para o formato padrão)
-    result = parser(data)
+        # Parseia os dados (cada plataforma normaliza para o formato padrão)
+        result = parser(data)
 
-    if result.get('error'):
-        logger.warning(f"[Webhook {platform.upper()}] Erro no parsing: {result['error']}")
-        return jsonify({'error': result['error']}), 400
+        if result.get('error'):
+            logger.warning(f"[Webhook {platform.upper()}] Erro no parsing: {result['error']}")
+            return jsonify({'error': result['error']}), 400
 
-    if result.get('skip'):
-        logger.info(f"[Webhook {platform.upper()}] Evento ignorado: {result.get('message')}")
-        return jsonify({'message': result.get('message', 'Evento não processado')}), 200
+        if result.get('skip'):
+            logger.info(f"[Webhook {platform.upper()}] Evento ignorado: {result.get('message')}")
+            return jsonify({'message': result.get('message', 'Evento não processado')}), 200
 
-    if combo:
-        return process_combo_student(
+        if combo:
+            return process_combo_student(
+                nome=result['name'],
+                email=result['email'],
+                combo=combo,
+                add=result['add'],
+                phone=result.get('phone'),
+                extra_data=result.get('metadata'),
+            )
+
+        return process_student(
             nome=result['name'],
             email=result['email'],
-            combo=combo,
+            course_id=course.id,
             add=result['add'],
             phone=result.get('phone'),
             extra_data=result.get('metadata'),
         )
-
-    return process_student(
-        nome=result['name'],
-        email=result['email'],
-        course_id=course.id,
-        add=result['add'],
-        phone=result.get('phone'),
-        extra_data=result.get('metadata'),
-    )
+    except Exception as e:
+        db.session.rollback()
+        logger.exception(f"[Webhook {platform.upper()}] Erro interno ao processar webhook (uuid={uuid}): {e}")
+        return jsonify({'error': 'Erro interno ao processar webhook'}), 500
 
 
 def _handle_activecampaign(course, combo=None):

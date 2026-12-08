@@ -37,19 +37,25 @@ def parse_cakto(data: dict) -> dict:
     if not isinstance(data, dict):
         return {'error': 'Payload inválido'}
 
-    event = (data.get('event') or '').strip().lower()
+    event = str(data.get('event') or '').strip().lower()
     if event not in ADD_EVENTS and event not in REMOVE_EVENTS:
         return {'skip': True, 'message': f'Evento {event or "desconhecido"} não processado'}
 
     event_data = data.get('data') if isinstance(data.get('data'), dict) else {}
-    customer = event_data.get('customer') if isinstance(event_data.get('customer'), dict) else {}
+    subscription = event_data.get('subscription') if isinstance(event_data.get('subscription'), dict) else {}
+    customer = event_data.get('customer') if isinstance(event_data.get('customer'), dict) and event_data.get('customer') else (
+        subscription.get('customer') if isinstance(subscription.get('customer'), dict) else {}
+    )
     product = event_data.get('product') if isinstance(event_data.get('product'), dict) else {}
     offer = event_data.get('offer') if isinstance(event_data.get('offer'), dict) else {}
 
-    full_name = (customer.get('name') or '').strip()
+    email = str(customer.get('email') or '').strip().lower()
+    full_name = str(customer.get('name') or '').strip()
+    if not full_name and email:
+        username = email.split('@')[0]
+        full_name = username.replace('.', ' ').replace('_', ' ').replace('-', ' ').title().strip() or 'Aluno'
     name = full_name.split()[0] if full_name else ''
-    email = (customer.get('email') or '').strip()
-    phone = (customer.get('phone') or '').strip()
+    phone = str(customer.get('phone') or '').strip()
 
     if not name or not email:
         return {'error': 'Nome e email são obrigatórios'}

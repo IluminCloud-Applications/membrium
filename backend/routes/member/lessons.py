@@ -137,7 +137,7 @@ def record_lesson_view(student, lesson_id):
 
     from models import Lesson, StudentActivityLog
     lesson = Lesson.query.get_or_404(lesson_id)
-    module_title = lesson.module.title if lesson.module else None
+    module_title = lesson.module.name if lesson.module else None
 
     StudentActivityLog.log(
         student_id=student.id,

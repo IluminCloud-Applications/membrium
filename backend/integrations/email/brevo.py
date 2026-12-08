@@ -179,18 +179,17 @@ class BrevoClient:
             response = requests.post(self.API_URL, headers=headers, json=payload, timeout=15)
 
             if 200 <= response.status_code < 300:
-                print("[Brevo] Email enviado com sucesso!")
+                logger.info(f"[Brevo] Email enviado com sucesso para {to_email}")
                 return True, "Email enviado com sucesso"
 
             error_msg = f"Erro Brevo: status {response.status_code}"
             try:
                 error_data = response.json()
                 error_msg = f"Erro Brevo: {error_data.get('message', response.status_code)}"
-                print(f"[Brevo] ERRO response: {error_data}")
+                logger.error(f"[Brevo] ERRO response ({response.status_code}) para {to_email}: {error_data}")
             except Exception:
-                print(f"[Brevo] ERRO raw: {response.text}")
+                logger.error(f"[Brevo] ERRO raw ({response.status_code}) para {to_email}: {response.text}")
 
-            print(error_msg)
             return False, error_msg
 
         except requests.exceptions.ConnectionError:

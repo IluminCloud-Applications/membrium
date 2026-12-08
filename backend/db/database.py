@@ -49,7 +49,12 @@ def init_db(app):
                 pass
 
     app.config['SQLALCHEMY_DATABASE_URI'] = raw_url
-
+    app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
+        'pool_pre_ping': True,
+        'pool_recycle': 280,
+        'pool_size': 5,
+        'max_overflow': 10,
+    }
 
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 

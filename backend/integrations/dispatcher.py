@@ -80,40 +80,45 @@ def dispatch_notifications(
 def _dispatch_email(settings_dict: dict, student_data: dict) -> dict:
     """Tenta enviar email via Brevo se estiver configurada."""
     if not settings_dict.get('brevo_enabled') or not settings_dict.get('brevo_api_key'):
-        print("[Brevo] Não está configurado ou habilitado")
+        logger.info("[Brevo] Não está configurado ou habilitado")
         return {'sent': False, 'reason': 'not_configured'}
 
     # Forçar https nos links
     student_data = sanitize_notification_urls(student_data)
 
-    # Verificar blacklist de email
-    from models import EmailBlacklist
-    email = student_data.get('email', '')
-    blacklisted = EmailBlacklist.query.filter_by(email=email).first()
-    if blacklisted:
-        print(f"[Brevo] Email {email} está na blacklist")
-        return {'sent': False, 'reason': 'blacklisted'}
-
-    # Configurar rastreamento de abertura de email e reenvios se for primeiro envio
-    tracking_token = None
-    is_retry = student_data.get('_is_retry', False)
-    base_url = student_data.get('base_url')
-    if not base_url and student_data.get('link'):
-        base_url = student_data['link'].replace('/login', '').rstrip('/')
-    if base_url:
-        base_url = ensure_https(base_url)
-        student_data['base_url'] = base_url
-
-    if not is_retry and base_url and email:
-        import secrets
-        tracking_token = secrets.token_urlsafe(32)
-        student_data['tracking_token'] = tracking_token
-        student_data['tracking_pixel_url'] = ensure_https(f"{base_url}/api/track/email-open/{tracking_token}")
+    email = (student_data.get('email') or '').strip().lower()
 
     try:
-        print(f"[Brevo] Enviando email para {email}...")
+        # Verificar blacklist de email
+        from models import EmailBlacklist
+        from db.database import db
+        blacklisted = EmailBlacklist.query.filter(db.func.lower(EmailBlacklist.email) == email).first() if email else None
+        if blacklisted:
+            logger.info(f"[Brevo] Email {email} está na blacklist")
+            return {'sent': False, 'reason': 'blacklisted'}
+
+        # Configurar rastreamento de abertura de email e reenvios se for primeiro envio
+        tracking_token = None
+        is_retry = student_data.get('_is_retry', False)
+        base_url = student_data.get('base_url')
+        if not base_url and student_data.get('link'):
+            base_url = student_data['link'].replace('/login', '').rstrip('/')
+        if base_url:
+            base_url = ensure_https(base_url)
+            student_data['base_url'] = base_url
+
+        if not is_retry and base_url and email:
+            import secrets
+            tracking_token = secrets.token_urlsafe(32)
+            student_data['tracking_token'] = tracking_token
+            student_data['tracking_pixel_url'] = ensure_https(f"{base_url}/api/track/email-open/{tracking_token}")
+
+        logger.info(f"[Brevo] Enviando email para {email}...")
         success, message = send_brevo_email(settings_dict, student_data)
-        print(f"[Brevo] Resultado: {'OK' if success else 'FALHOU'} - {message}")
+        if success:
+            logger.info(f"[Brevo] Resultado para {email}: OK - {message}")
+        else:
+            logger.warning(f"[Brevo] Resultado para {email}: FALHOU - {message}")
 
         # Se enviou com sucesso e gerou token novo, registrar na fila de tracking
         if success and tracking_token and not is_retry:
@@ -157,7 +162,7 @@ def _dispatch_email(settings_dict: dict, student_data: dict) -> dict:
 
         return {'sent': success, 'message': message}
     except Exception as e:
-        print(f"[Brevo] ERRO: {str(e)}")
+        logger.error(f"[Brevo] ERRO inesperado ao enviar para {email}: {str(e)}", exc_info=True)
         return {'sent': False, 'message': str(e)}
 
 
