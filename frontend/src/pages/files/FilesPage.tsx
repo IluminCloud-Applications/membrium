@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
     FileStats,
     FileFilters,
@@ -7,11 +7,13 @@ import {
     FilePagination,
 } from "@/components/files";
 import { CleanUnusedModal } from "@/components/modals/files/CleanUnusedModal";
+import { CleanR2Modal } from "@/components/modals/files/CleanR2Modal";
 import { FilePreviewModal } from "@/components/modals/files/FilePreviewModal";
 import { CompressAllModal } from "@/components/modals/files/CompressAllModal";
 import { DeleteConfirmModal } from "@/components/modals/shared/DeleteConfirmModal";
 import { FileLoadingSkeleton } from "@/components/files/FileLoadingSkeleton";
 import type { FileItem } from "@/types/file";
+import { integrationsService } from "@/services/integrations";
 import { useFilesPage } from "./useFilesPage";
 
 export function FilesPage() {
@@ -43,9 +45,17 @@ export function FilesPage() {
 
     // Modals
     const [cleanModalOpen, setCleanModalOpen] = useState(false);
+    const [cleanR2ModalOpen, setCleanR2ModalOpen] = useState(false);
+    const [cloudflareEnabled, setCloudflareEnabled] = useState(false);
     const [compressModalOpen, setCompressModalOpen] = useState(false);
     const [previewFile, setPreviewFile] = useState<FileItem | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<FileItem | null>(null);
+
+    useEffect(() => {
+        integrationsService.getAll()
+            .then((res) => setCloudflareEnabled(res.cloudflare_r2?.enabled ?? false))
+            .catch(() => {});
+    }, []);
 
     // Handlers
     async function handleCleanConfirm() {
@@ -104,6 +114,8 @@ export function FilesPage() {
                 onCleanUnused={() => setCleanModalOpen(true)}
                 pendingCompress={pendingCompress}
                 onCompressAll={() => setCompressModalOpen(true)}
+                cloudflareEnabled={cloudflareEnabled}
+                onCleanR2={() => setCleanR2ModalOpen(true)}
             />
 
             {/* Content */}
@@ -133,6 +145,11 @@ export function FilesPage() {
                 onConfirm={handleCleanConfirm}
                 unusedCount={stats.unusedFiles}
                 isLoading={isCleanLoading}
+            />
+
+            <CleanR2Modal
+                open={cleanR2ModalOpen}
+                onOpenChange={setCleanR2ModalOpen}
             />
 
             <CompressAllModal

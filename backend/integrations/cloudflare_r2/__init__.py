@@ -18,6 +18,7 @@ import re
 import time
 import uuid
 from typing import Optional
+from urllib.parse import unquote, urlparse
 
 import boto3
 from botocore.config import Config as BotoConfig
@@ -282,3 +283,157 @@ def presign_put(
         'headers': {'Content-Type': content_type},    # browser must echo these on PUT
         'bucket': bucket,
     }, None
+
+
+def extract_key_from_url(video_url: str, custom_domain: str = '') -> Optional[str]:
+    """Extract the R2 object key from a stored public URL or raw key."""
+    url = (video_url or '').strip()
+    if not url:
+        return None
+
+    domain = (custom_domain or '').strip().rstrip('/')
+    if domain and not domain.startswith(('http://', 'https://')):
+        domain = 'https://' + domain
+
+    if domain and url.startswith(domain + '/'):
+        raw_path = url[len(domain) + 1:].split('?', 1)[0].split('#', 1)[0]
+        return unquote(raw_path.lstrip('/')) or None
+
+    if url.startswith(('http://', 'https://')):
+        parsed = urlparse(url)
+        key = unquote(parsed.path.lstrip('/'))
+        return key or None
+
+    return unquote(url.lstrip('/')) or None
+
+
+def delete_from_r2(video_url: str) -> tuple[bool, Optional[str]]:
+    """Delete a video object from Cloudflare R2 given its stored URL or key.
+
+    Returns (True, None) on success or (False, error_message) on failure.
+    """
+    client, cfg = get_client_from_config()
+    if client is None:
+        return False, cfg
+
+    key = extract_key_from_url(video_url, cfg.get('custom_domain', ''))
+    if not key:
+        return False, 'Chave do vídeo no R2 não encontrada na URL.'
+
+    bucket = cfg['bucket']
+    try:
+        client.delete_object(Bucket=bucket, Key=key)
+        logger.info(f"Objeto removido do R2: bucket={bucket}, key={key}")
+        return True, None
+    except EndpointConnectionError:
+        return False, 'Não foi possível conectar à Cloudflare R2.'
+    except ClientError as e:
+        code = (e.response.get('Error') or {}).get('Code', 'Unknown')
+        logger.error(f"Erro ao deletar objeto do R2 ({code}): {e}")
+        return False, f'Erro Cloudflare ({code}) ao excluir vídeo.'
+    except Exception as e:
+        logger.error(f"Erro inesperado ao deletar objeto do R2: {e}")
+        return False, f'Erro inesperado ao excluir vídeo do R2: {e}'
+
+
+def list_unused_r2_videos(used_video_urls: list[str]) -> tuple[Optional[dict], Optional[str]]:
+    """List objects under Membrium's 'videos/' prefix in R2 not referenced by any lesson."""
+    client, cfg = get_client_from_config()
+    if client is None:
+        return None, cfg
+
+    bucket = cfg['bucket']
+    custom_domain = cfg.get('custom_domain', '').strip()
+
+    used_keys: set[str] = set()
+    for url in used_video_urls:
+        key = extract_key_from_url(url, custom_domain)
+        if key:
+            used_keys.add(key)
+
+    unused: list[dict] = []
+    total_objects = 0
+    continuation_token: Optional[str] = None
+
+    try:
+        while True:
+            kwargs = {'Bucket': bucket, 'Prefix': 'videos/'}
+            if continuation_token:
+                kwargs['ContinuationToken'] = continuation_token
+
+            resp = client.list_objects_v2(**kwargs)
+            for obj in resp.get('Contents', []):
+                key = obj.get('Key', '')
+                size = obj.get('Size', 0)
+                if not key or (key.endswith('/') and size == 0):
+                    continue
+                total_objects += 1
+                if key not in used_keys:
+                    last_mod = obj.get('LastModified')
+                    unused.append({
+                        'key': key,
+                        'filename': key.split('/')[-1],
+                        'size': size,
+                        'last_modified': last_mod.isoformat() if last_mod else None,
+                        'public_url': public_url_for_key(custom_domain, key) if custom_domain else None,
+                    })
+
+            if not resp.get('IsTruncated'):
+                break
+            continuation_token = resp.get('NextContinuationToken')
+    except EndpointConnectionError:
+        return None, 'Não foi possível conectar à Cloudflare R2.'
+    except ClientError as e:
+        code = (e.response.get('Error') or {}).get('Code', 'Unknown')
+        logger.error(f"Erro ao listar objetos do R2 ({code}): {e}")
+        return None, f'Erro Cloudflare ({code}) ao listar vídeos.'
+    except Exception as e:
+        logger.error(f"Erro inesperado ao listar objetos do R2: {e}")
+        return None, f'Erro inesperado ao listar vídeos do R2: {e}'
+
+    unused.sort(key=lambda item: item.get('last_modified') or '', reverse=True)
+    return {
+        'bucket': bucket,
+        'total_objects': total_objects,
+        'unused': unused,
+        'unused_count': len(unused),
+        'unused_size': sum(item['size'] for item in unused),
+    }, None
+
+
+def delete_r2_keys(keys: list[str]) -> tuple[Optional[dict], Optional[str]]:
+    """Batch-delete R2 objects under 'videos/' prefix (up to 1000 per S3 call)."""
+    client, cfg = get_client_from_config()
+    if client is None:
+        return None, cfg
+
+    # Safety guard: only allow deleting inside Membrium's videos/ folder
+    valid_keys = [k.strip() for k in keys if isinstance(k, str) and k.strip().startswith('videos/')]
+    if not valid_keys:
+        return {'deleted_count': 0, 'errors': []}, None
+
+    bucket = cfg['bucket']
+    deleted_count = 0
+    errors: list[str] = []
+
+    try:
+        for i in range(0, len(valid_keys), 1000):
+            batch = valid_keys[i:i + 1000]
+            resp = client.delete_objects(
+                Bucket=bucket,
+                Delete={'Objects': [{'Key': k} for k in batch], 'Quiet': False},
+            )
+            deleted_count += len(resp.get('Deleted', []))
+            for err in resp.get('Errors', []):
+                errors.append(f"{err.get('Key')}: {err.get('Message', err.get('Code', 'Erro'))}")
+        logger.info(f"Limpeza R2 concluída: bucket={bucket}, deleted={deleted_count}, errors={len(errors)}")
+        return {'deleted_count': deleted_count, 'errors': errors}, None
+    except EndpointConnectionError:
+        return None, 'Não foi possível conectar à Cloudflare R2.'
+    except ClientError as e:
+        code = (e.response.get('Error') or {}).get('Code', 'Unknown')
+        logger.error(f"Erro ao limpar objetos do R2 ({code}): {e}")
+        return None, f'Erro Cloudflare ({code}) ao excluir vídeos.'
+    except Exception as e:
+        logger.error(f"Erro inesperado ao limpar objetos do R2: {e}")
+        return None, f'Erro inesperado ao excluir vídeos do R2: {e}'

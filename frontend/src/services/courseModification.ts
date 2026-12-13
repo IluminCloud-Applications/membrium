@@ -147,8 +147,10 @@ export const courseModificationService = {
             `${BASE}/lessons/${lessonId}/status`, { status }
         ),
 
-    deleteLesson: (lessonId: number) =>
-        apiClient.delete<{ success: boolean }>(`${BASE}/lessons/${lessonId}`),
+    deleteLesson: (lessonId: number, deleteR2 = false) =>
+        apiClient.delete<{ success: boolean; r2_deleted?: boolean; r2_error?: string | null }>(
+            `${BASE}/lessons/${lessonId}${deleteR2 ? "?delete_r2=true" : ""}`
+        ),
 
     reorderLessons: (order: number[]) =>
         apiClient.post<{ success: boolean }>(`${BASE}/lessons/reorder`, { order }),

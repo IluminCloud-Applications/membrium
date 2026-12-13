@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { IntegrationToggle } from "../IntegrationToggle";
 import { integrationsService } from "@/services/integrations";
+import { CleanR2Modal } from "@/components/modals/files/CleanR2Modal";
 
 export function CloudflareR2Tab() {
     const [enabled, setEnabled] = useState(false);
@@ -16,6 +17,7 @@ export function CloudflareR2Tab() {
     const [showSecret, setShowSecret] = useState(false);
     const [saving, setSaving] = useState(false);
     const [testing, setTesting] = useState(false);
+    const [cleanModalOpen, setCleanModalOpen] = useState(false);
     const [feedback, setFeedback] = useState<{ message: string; type: "success" | "error" } | null>(null);
 
     const loadData = useCallback(async () => {
@@ -221,6 +223,20 @@ export function CloudflareR2Tab() {
                     </span>
                 )}
 
+                {/* Clean unused R2 videos */}
+                {enabled && canTest && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setCleanModalOpen(true)}
+                        disabled={isBusy}
+                        className="text-amber-600 border-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/20"
+                    >
+                        <i className="ri-delete-bin-line mr-2" />
+                        Limpar Vídeos R2
+                    </Button>
+                )}
+
                 {/* Test + Save */}
                 <Button
                     type="button"
@@ -246,6 +262,11 @@ export function CloudflareR2Tab() {
                     )}
                 </Button>
             </div>
+
+            <CleanR2Modal
+                open={cleanModalOpen}
+                onOpenChange={setCleanModalOpen}
+            />
         </IntegrationToggle>
     );
 }

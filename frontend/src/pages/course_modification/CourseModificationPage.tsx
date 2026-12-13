@@ -9,6 +9,8 @@ import { VTurbBulkModal } from "@/components/modals/course_modification/VTurbBul
 import { AutoDescriptionModal } from "@/components/modals/course_modification/AutoDescriptionModal";
 import { PublishLessonsModal } from "@/components/modals/course_modification/PublishLessonsModal";
 import { DeleteConfirmModal } from "@/components/modals/shared/DeleteConfirmModal";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import type {
     CourseModule, CourseMenuItem, Lesson,
     ModuleFormData, LessonFormData, MenuItemFormData,
@@ -38,7 +40,9 @@ export function CourseModificationPage() {
         moduleId?: number;
         lessonId?: number;
         menuItemId?: number;
+        isCloudflare?: boolean;
     } | null>(null);
+    const [deleteR2Video, setDeleteR2Video] = useState(true);
 
     // Upload state — YouTube + Cloudflare R2 + VTurb
     const [youtubeConnected, setYoutubeConnected] = useState(false);
@@ -122,7 +126,15 @@ export function CourseModificationPage() {
     }
     function handleDeleteLesson(moduleId: number, lessonId: number) {
         const lesson = course?.modules.find(m => m.id === moduleId)?.lessons.find(l => l.id === lessonId);
-        setDeleteTarget({ type: "lesson", label: lesson?.title ?? "Aula", moduleId, lessonId });
+        const isCloudflare = lesson?.videoPlatform === "cloudflare" && Boolean(lesson?.videoUrl);
+        setDeleteR2Video(true);
+        setDeleteTarget({
+            type: "lesson",
+            label: lesson?.title ?? "Aula",
+            moduleId,
+            lessonId,
+            isCloudflare,
+        });
     }
 
     async function handleToggleLessonStatus(lessonId: number, status: 'draft' | 'published') {
@@ -323,7 +335,15 @@ export function CourseModificationPage() {
             if (deleteTarget.type === "module" && deleteTarget.moduleId) {
                 await courseModificationService.deleteModule(deleteTarget.moduleId);
             } else if (deleteTarget.type === "lesson" && deleteTarget.lessonId) {
-                await courseModificationService.deleteLesson(deleteTarget.lessonId);
+                const shouldDeleteR2 = Boolean(deleteTarget.isCloudflare && deleteR2Video);
+                const res = await courseModificationService.deleteLesson(deleteTarget.lessonId, shouldDeleteR2);
+                if (shouldDeleteR2) {
+                    if (res.r2_deleted) {
+                        toast.success("Aula e vídeo do Cloudflare R2 excluídos com sucesso!");
+                    } else if (res.r2_error) {
+                        toast.warning(`Aula excluída, mas não foi possível apagar o vídeo do R2: ${res.r2_error}`);
+                    }
+                }
             } else if (deleteTarget.type === "menuItem" && course) {
                 const items = course.menuItems.filter(i => i.id !== deleteTarget.menuItemId);
                 await courseModificationService.updateMenu(courseId, items.map((i, idx) => ({
@@ -383,7 +403,26 @@ export function CourseModificationPage() {
             <LessonModal open={lessonModalOpen} onOpenChange={setLessonModalOpen} editLesson={editingLesson} onSubmit={handleLessonSubmit} isLoading={lessonSubmitting} />
             <MenuItemModal open={menuModalOpen} onOpenChange={setMenuModalOpen} editItem={editingMenuItem} onSubmit={handleMenuItemSubmit} />
             <DeleteConfirmModal open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)} onConfirm={handleConfirmDelete}
-                title={currentDelete?.title} description={currentDelete?.description} confirmLabel={currentDelete?.label} />
+                title={currentDelete?.title} description={currentDelete?.description} confirmLabel={currentDelete?.label}>
+                {deleteTarget?.type === "lesson" && deleteTarget.isCloudflare && (
+                    <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/40 p-3">
+                        <Checkbox
+                            id="delete-r2-video"
+                            checked={deleteR2Video}
+                            onCheckedChange={(checked) => setDeleteR2Video(checked === true)}
+                            className="mt-0.5"
+                        />
+                        <div className="grid gap-1 leading-none">
+                            <Label htmlFor="delete-r2-video" className="cursor-pointer text-sm font-medium">
+                                Apagar também o vídeo do Cloudflare R2
+                            </Label>
+                            <p className="text-xs text-muted-foreground">
+                                Remove permanentemente o arquivo de vídeo armazenado no seu bucket R2.
+                            </p>
+                        </div>
+                    </div>
+                )}
+            </DeleteConfirmModal>
 
             {/* Bulk Upload Modal — YouTube / Cloudflare */}
             {bulkUploadModuleId && (

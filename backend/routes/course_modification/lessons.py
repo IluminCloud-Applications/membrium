@@ -184,9 +184,12 @@ def update_lesson_status(lesson_id):
 @lessons_bp.route('/lessons/<int:lesson_id>', methods=['DELETE'])
 @admin_required
 def delete_lesson(lesson_id):
-    """Delete a lesson and all related data."""
+    """Delete a lesson and all related data (optionally deleting the R2 video)."""
     try:
         lesson = Lesson.query.get_or_404(lesson_id)
+        delete_r2 = request.args.get('delete_r2', 'false').lower() in ('1', 'true', 'yes')
+        video_type = lesson.video_type
+        video_url = lesson.video_url
 
         for faq in FAQ.query.filter_by(lesson_id=lesson_id).all():
             db.session.delete(faq)
@@ -201,10 +204,24 @@ def delete_lesson(lesson_id):
 
         course_id = lesson.module.course_id
         module_id = lesson.module_id
+        _delete_old_thumbnail(lesson)
         db.session.delete(lesson)
         db.session.commit()
         invalidate_lesson(course_id, module_id)
-        return jsonify({'success': True})
+
+        r2_deleted = False
+        r2_error = None
+        if delete_r2 and video_type == 'cloudflare' and video_url:
+            from integrations.cloudflare_r2 import delete_from_r2
+            r2_deleted, r2_error = delete_from_r2(video_url)
+            if not r2_deleted:
+                logger.warning(f"Falha ao remover vídeo do R2 para lesson={lesson_id}: {r2_error}")
+
+        return jsonify({
+            'success': True,
+            'r2_deleted': r2_deleted,
+            'r2_error': r2_error,
+        })
 
     except Exception as e:
         print(f"Erro ao deletar aula: {e}")

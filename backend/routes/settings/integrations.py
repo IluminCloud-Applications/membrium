@@ -783,3 +783,58 @@ def presign_cloudflare_r2_upload():
 
     return jsonify({'success': True, **result})
 
+
+@integrations_bp.route('/api/settings/cloudflare-r2/unused', methods=['GET'])
+@admin_required
+def list_unused_cloudflare_r2():
+    """List video objects in R2's videos/ folder not linked to any lesson."""
+    from models import Lesson
+    from integrations.cloudflare_r2 import list_unused_r2_videos
+
+    rows = (
+        db.session.query(Lesson.video_url)
+        .filter(Lesson.video_url.isnot(None), Lesson.video_url != '')
+        .all()
+    )
+    used_urls = [r[0] for r in rows]
+
+    result, error = list_unused_r2_videos(used_urls)
+    if error:
+        return jsonify({'success': False, 'message': error}), 400
+
+    return jsonify({'success': True, **result})
+
+
+@integrations_bp.route('/api/settings/cloudflare-r2/clean', methods=['POST'])
+@admin_required
+def clean_unused_cloudflare_r2():
+    """Delete selected unused video objects from R2's videos/ folder."""
+    from models import Lesson
+    from integrations.cloudflare_r2 import (
+        delete_r2_keys,
+        extract_key_from_url,
+        get_client_from_config,
+    )
+
+    data = request.get_json(silent=True) or {}
+    keys = data.get('keys')
+    if not isinstance(keys, list) or len(keys) == 0:
+        return jsonify({'success': False, 'message': 'Nenhum vídeo selecionado para limpeza'}), 400
+
+    # Re-verify against DB so active lesson videos cannot be deleted even if added concurrently
+    _, cfg = get_client_from_config()
+    custom_domain = cfg.get('custom_domain', '') if isinstance(cfg, dict) else ''
+    rows = (
+        db.session.query(Lesson.video_url)
+        .filter(Lesson.video_url.isnot(None), Lesson.video_url != '')
+        .all()
+    )
+    active_keys = {k for (url,) in rows if (k := extract_key_from_url(url, custom_domain))}
+    safe_keys = [k for k in keys if isinstance(k, str) and k not in active_keys]
+
+    result, error = delete_r2_keys(safe_keys)
+    if error:
+        return jsonify({'success': False, 'message': error}), 400
+
+    return jsonify({'success': True, **result})
+

@@ -17,6 +17,7 @@ interface DeleteConfirmModalProps {
     description?: string;
     confirmLabel?: string;
     isLoading?: boolean;
+    children?: React.ReactNode;
 }
 
 /**
@@ -31,6 +32,7 @@ export function DeleteConfirmModal({
     description = "Esta ação não pode ser desfeita. Isso removerá permanentemente este item.",
     confirmLabel = "Excluir",
     isLoading,
+    children,
 }: DeleteConfirmModalProps) {
     return (
         <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -42,6 +44,7 @@ export function DeleteConfirmModal({
                     </AlertDialogTitle>
                     <AlertDialogDescription>{description}</AlertDialogDescription>
                 </AlertDialogHeader>
+                {children}
                 <AlertDialogFooter>
                     <AlertDialogCancel disabled={isLoading}>Cancelar</AlertDialogCancel>
                     <AlertDialogAction

@@ -91,6 +91,31 @@ export interface CloudflareR2PresignResponse {
     message?: string;
 }
 
+export interface CloudflareR2UnusedVideo {
+    key: string;
+    filename: string;
+    size: number;
+    last_modified: string | null;
+    public_url: string | null;
+}
+
+export interface CloudflareR2UnusedResponse {
+    success: boolean;
+    bucket: string;
+    total_objects: number;
+    unused: CloudflareR2UnusedVideo[];
+    unused_count: number;
+    unused_size: number;
+    message?: string;
+}
+
+export interface CloudflareR2CleanResponse {
+    success: boolean;
+    deleted_count: number;
+    errors: string[];
+    message?: string;
+}
+
 interface VTurbVideosResponse {
     success: boolean;
     videos: VTurbVideo[];
@@ -240,6 +265,14 @@ export const integrationsService = {
             filename,
             content_type,
         }),
+
+    /** List unused videos in Cloudflare R2's videos/ folder */
+    getUnusedCloudflareR2Videos: () =>
+        apiClient.get<CloudflareR2UnusedResponse>("/settings/cloudflare-r2/unused"),
+
+    /** Delete selected unused videos from Cloudflare R2 */
+    cleanCloudflareR2Videos: (keys: string[]) =>
+        apiClient.post<CloudflareR2CleanResponse>("/settings/cloudflare-r2/clean", { keys }),
 
 };
 

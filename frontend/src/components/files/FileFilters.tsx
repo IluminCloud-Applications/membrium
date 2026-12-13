@@ -23,6 +23,8 @@ interface FileFiltersProps {
     onCleanUnused: () => void;
     pendingCompress: number;
     onCompressAll: () => void;
+    cloudflareEnabled?: boolean;
+    onCleanR2?: () => void;
 }
 
 const fileTypes: { value: FileType; label: string }[] = [
@@ -44,6 +46,8 @@ export function FileFilters({
     onCleanUnused,
     pendingCompress,
     onCompressAll,
+    cloudflareEnabled,
+    onCleanR2,
 }: FileFiltersProps) {
     return (
         <div className="space-y-4">
@@ -141,6 +145,18 @@ export function FileFilters({
                         >
                             <i className="ri-delete-bin-line mr-1" />
                             Limpar ({unusedCount})
+                        </Button>
+                    )}
+
+                    {/* Clean unused Cloudflare R2 videos */}
+                    {cloudflareEnabled && onCleanR2 && (
+                        <Button
+                            variant="outline"
+                            onClick={onCleanR2}
+                            className="h-9 text-sm text-amber-600 border-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/20"
+                        >
+                            <i className="ri-cloud-off-line mr-1" />
+                            Limpar R2
                         </Button>
                     )}
                 </div>
