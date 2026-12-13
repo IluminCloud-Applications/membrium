@@ -14,6 +14,13 @@ interface ModulesTabProps {
     onToggleLessonStatus?: (lessonId: number, status: 'draft' | 'published') => void;
     onReorderModules?: (orderedIds: number[]) => void;
     onReorderLessons?: (moduleId: number, orderedIds: number[]) => void;
+    onMoveLesson?: (
+        lessonId: number,
+        sourceModuleId: number,
+        targetModuleId: number,
+        targetOrder: number[],
+        sourceOrder: number[],
+    ) => void;
     onBulkUpload?: (moduleId: number, platform: "youtube" | "cloudflare") => void;
     onBulkVturb?: (moduleId: number) => void;
     onAutoDescription?: () => void;
@@ -33,6 +40,7 @@ export function ModulesTab({
     onToggleLessonStatus,
     onReorderModules,
     onReorderLessons,
+    onMoveLesson,
     onBulkUpload,
     onBulkVturb,
     onAutoDescription,
@@ -40,41 +48,123 @@ export function ModulesTab({
     cloudflareEnabled,
     vturbEnabled,
 }: ModulesTabProps) {
-    const [dragOverId, setDragOverId] = useState<number | null>(null);
-    const dragItemRef = useRef<number | null>(null);
+    type DragState =
+        | { type: "module"; moduleId: number }
+        | { type: "lesson"; lessonId: number; sourceModuleId: number };
 
-    function handleDragStart(moduleId: number) {
-        dragItemRef.current = moduleId;
+    const [dragOverId, setDragOverId] = useState<number | null>(null);
+    const [dragOverLessonId, setDragOverLessonId] = useState<number | null>(null);
+    const dragStateRef = useRef<DragState | null>(null);
+
+    function handleDragStart(e: React.DragEvent, moduleId: number) {
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", String(moduleId));
+        dragStateRef.current = { type: "module", moduleId };
     }
 
     function handleDragOver(e: React.DragEvent, moduleId: number) {
+        const state = dragStateRef.current;
+        if (!state) return;
         e.preventDefault();
-        if (dragItemRef.current !== moduleId) {
+        if (state.type === "module" && state.moduleId !== moduleId) {
             setDragOverId(moduleId);
+        } else if (state.type === "lesson" && state.sourceModuleId !== moduleId) {
+            setDragOverId(moduleId);
+            setDragOverLessonId(null);
         }
     }
 
-    function handleDrop(targetModuleId: number) {
-        const sourceId = dragItemRef.current;
-        if (sourceId == null || sourceId === targetModuleId) {
-            cleanup();
-            return;
-        }
-        const ids = modules.map((m) => m.id);
-        const fromIndex = ids.indexOf(sourceId);
-        const toIndex = ids.indexOf(targetModuleId);
-        if (fromIndex === -1 || toIndex === -1) { cleanup(); return; }
+    function handleDrop(e: React.DragEvent, targetModuleId: number) {
+        e.preventDefault();
+        const state = dragStateRef.current;
+        if (!state) { cleanup(); return; }
 
-        const reordered = [...ids];
-        reordered.splice(fromIndex, 1);
-        reordered.splice(toIndex, 0, sourceId);
-        onReorderModules?.(reordered);
+        if (state.type === "module") {
+            const sourceId = state.moduleId;
+            if (sourceId === targetModuleId) { cleanup(); return; }
+            const ids = modules.map((m) => m.id);
+            const fromIndex = ids.indexOf(sourceId);
+            const toIndex = ids.indexOf(targetModuleId);
+            if (fromIndex === -1 || toIndex === -1) { cleanup(); return; }
+
+            const reordered = [...ids];
+            reordered.splice(fromIndex, 1);
+            reordered.splice(toIndex, 0, sourceId);
+            onReorderModules?.(reordered);
+        } else if (state.type === "lesson") {
+            const { lessonId, sourceModuleId } = state;
+            if (sourceModuleId !== targetModuleId) {
+                const sourceMod = modules.find((m) => m.id === sourceModuleId);
+                const targetMod = modules.find((m) => m.id === targetModuleId);
+                if (sourceMod && targetMod) {
+                    const targetOrder = [...targetMod.lessons.map((l) => l.id), lessonId];
+                    const sourceOrder = sourceMod.lessons.filter((l) => l.id !== lessonId).map((l) => l.id);
+                    onMoveLesson?.(lessonId, sourceModuleId, targetModuleId, targetOrder, sourceOrder);
+                }
+            }
+        }
+        cleanup();
+    }
+
+    function handleLessonDragStart(e: React.DragEvent, moduleId: number, lessonId: number) {
+        e.stopPropagation(); // prevent module drag
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", String(lessonId));
+        dragStateRef.current = { type: "lesson", lessonId, sourceModuleId: moduleId };
+    }
+
+    function handleLessonDragOver(e: React.DragEvent, targetLessonId: number) {
+        if (dragStateRef.current?.type !== "lesson") return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (dragStateRef.current.lessonId !== targetLessonId) {
+            setDragOverLessonId(targetLessonId);
+            setDragOverId(null);
+        }
+    }
+
+    function handleLessonDrop(e: React.DragEvent, targetModuleId: number, targetLessonId: number) {
+        const state = dragStateRef.current;
+        if (!state || state.type !== "lesson") return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        const { lessonId, sourceModuleId } = state;
+        if (lessonId === targetLessonId) { cleanup(); return; }
+
+        if (sourceModuleId === targetModuleId) {
+            const mod = modules.find((m) => m.id === targetModuleId);
+            if (mod) {
+                const ids = mod.lessons.map((l) => l.id);
+                const from = ids.indexOf(lessonId);
+                const to = ids.indexOf(targetLessonId);
+                if (from !== -1 && to !== -1) {
+                    const reordered = [...ids];
+                    reordered.splice(from, 1);
+                    reordered.splice(to, 0, lessonId);
+                    onReorderLessons?.(targetModuleId, reordered);
+                }
+            }
+        } else {
+            const sourceMod = modules.find((m) => m.id === sourceModuleId);
+            const targetMod = modules.find((m) => m.id === targetModuleId);
+            if (sourceMod && targetMod) {
+                const targetIds = targetMod.lessons.map((l) => l.id);
+                const toIndex = targetIds.indexOf(targetLessonId);
+                const targetOrder = [...targetIds];
+                if (toIndex === -1) targetOrder.push(lessonId);
+                else targetOrder.splice(toIndex, 0, lessonId);
+                const sourceOrder = sourceMod.lessons.filter((l) => l.id !== lessonId).map((l) => l.id);
+                onMoveLesson?.(lessonId, sourceModuleId, targetModuleId, targetOrder, sourceOrder);
+            }
+        }
         cleanup();
     }
 
     function cleanup() {
-        dragItemRef.current = null;
+        dragStateRef.current = null;
         setDragOverId(null);
+        setDragOverLessonId(null);
     }
 
     if (modules.length === 0) {
@@ -120,9 +210,9 @@ export function ModulesTab({
                     <div
                         key={mod.id}
                         draggable
-                        onDragStart={() => handleDragStart(mod.id)}
+                        onDragStart={(e) => handleDragStart(e, mod.id)}
                         onDragOver={(e) => handleDragOver(e, mod.id)}
-                        onDrop={() => handleDrop(mod.id)}
+                        onDrop={(e) => handleDrop(e, mod.id)}
                         onDragEnd={cleanup}
                         className={`transition-all duration-150 ${
                             dragOverId === mod.id ? "border-2 border-primary/40 rounded-xl" : ""
@@ -137,7 +227,11 @@ export function ModulesTab({
                             onEditLesson={(lessonId) => onEditLesson(mod.id, lessonId)}
                             onDeleteLesson={(lessonId) => onDeleteLesson(mod.id, lessonId)}
                             onToggleLessonStatus={onToggleLessonStatus}
-                            onReorderLessons={onReorderLessons ? (ids) => onReorderLessons(mod.id, ids) : undefined}
+                            dragOverLessonId={dragOverLessonId}
+                            onLessonDragStart={(e, lessonId) => handleLessonDragStart(e, mod.id, lessonId)}
+                            onLessonDragOver={handleLessonDragOver}
+                            onLessonDrop={(e, lessonId) => handleLessonDrop(e, mod.id, lessonId)}
+                            onLessonDragEnd={cleanup}
                             onBulkUpload={onBulkUpload ? (platform) => onBulkUpload(mod.id, platform) : undefined}
                             onBulkVturb={onBulkVturb ? () => onBulkVturb(mod.id) : undefined}
                             youtubeConnected={youtubeConnected}

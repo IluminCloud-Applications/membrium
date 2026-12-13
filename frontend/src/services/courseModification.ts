@@ -153,6 +153,21 @@ export const courseModificationService = {
     reorderLessons: (order: number[]) =>
         apiClient.post<{ success: boolean }>(`${BASE}/lessons/reorder`, { order }),
 
+    moveLesson: (
+        lessonId: number,
+        targetModuleId: number,
+        targetOrder?: number[],
+        sourceOrder?: number[],
+    ) =>
+        apiClient.post<{ success: boolean; lesson: LessonResponse }>(
+            `${BASE}/lessons/${lessonId}/move`,
+            {
+                target_module_id: targetModuleId,
+                target_order: targetOrder,
+                source_order: sourceOrder,
+            },
+        ),
+
     deleteLessonFile: (lessonId: number, fileId: number) =>
         apiClient.delete<{ success: boolean }>(`${BASE}/lessons/${lessonId}/files/${fileId}`),
 

@@ -247,6 +247,22 @@ export function CourseModificationPage() {
         try { await courseModificationService.reorderLessons(orderedIds); await refetch(); }
         catch (err) { console.error("Erro ao reordenar aulas:", err); }
     }
+    async function handleMoveLesson(
+        lessonId: number,
+        _sourceModuleId: number,
+        targetModuleId: number,
+        targetOrder: number[],
+        sourceOrder: number[],
+    ) {
+        try {
+            await courseModificationService.moveLesson(lessonId, targetModuleId, targetOrder, sourceOrder);
+            await refetch();
+            toast.success("Aula movida para o novo módulo!");
+        } catch (err) {
+            console.error("Erro ao mover aula:", err);
+            toast.error("Erro ao mover aula de módulo");
+        }
+    }
 
     /* ---- Menu handlers ---- */
     function handleAddMenuItem() { setEditingMenuItem(null); setMenuModalOpen(true); }
@@ -353,7 +369,7 @@ export function CourseModificationPage() {
                 onAddModule={handleAddModule} onEditModule={handleEditModule} onDeleteModule={handleDeleteModule}
                 onAddLesson={handleAddLesson} onEditLesson={handleEditLesson} onDeleteLesson={handleDeleteLesson}
                 onToggleLessonStatus={handleToggleLessonStatus}
-                onReorderModules={handleReorderModules} onReorderLessons={handleReorderLessons}
+                onReorderModules={handleReorderModules} onReorderLessons={handleReorderLessons} onMoveLesson={handleMoveLesson}
                 onCoverChange={handleCoverChange} onCoverDelete={handleCoverDelete}
                 onAddMenuItem={handleAddMenuItem} onEditMenuItem={handleEditMenuItem} onDeleteMenuItem={handleDeleteMenuItem}
                 onBulkUpload={handleBulkUpload}

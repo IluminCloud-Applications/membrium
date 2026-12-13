@@ -20,6 +20,13 @@ interface CourseTabsProps {
     onToggleLessonStatus?: (lessonId: number, status: 'draft' | 'published') => void;
     onReorderModules?: (orderedIds: number[]) => void;
     onReorderLessons?: (moduleId: number, orderedIds: number[]) => void;
+    onMoveLesson?: (
+        lessonId: number,
+        sourceModuleId: number,
+        targetModuleId: number,
+        targetOrder: number[],
+        sourceOrder: number[],
+    ) => void;
     onCoverChange: (type: "desktop" | "mobile", file: File | null) => void;
     onCoverDelete: (type: "desktop" | "mobile") => void;
     onAddMenuItem: () => void;
@@ -48,6 +55,7 @@ export function CourseTabs({
     onToggleLessonStatus,
     onReorderModules,
     onReorderLessons,
+    onMoveLesson,
     onCoverChange,
     onCoverDelete,
     onAddMenuItem,
@@ -92,6 +100,7 @@ export function CourseTabs({
                     onToggleLessonStatus={onToggleLessonStatus}
                     onReorderModules={onReorderModules}
                     onReorderLessons={onReorderLessons}
+                    onMoveLesson={onMoveLesson}
                     onBulkUpload={onBulkUpload}
                     onBulkVturb={onBulkVturb}
                     onAutoDescription={onAutoDescription}

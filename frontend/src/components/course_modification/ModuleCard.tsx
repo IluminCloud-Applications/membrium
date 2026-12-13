@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -25,7 +25,11 @@ interface ModuleCardProps {
     onEditLesson: (lessonId: number) => void;
     onDeleteLesson: (lessonId: number) => void;
     onToggleLessonStatus?: (lessonId: number, status: 'draft' | 'published') => void;
-    onReorderLessons?: (orderedIds: number[]) => void;
+    dragOverLessonId?: number | null;
+    onLessonDragStart?: (e: React.DragEvent, lessonId: number) => void;
+    onLessonDragOver?: (e: React.DragEvent, lessonId: number) => void;
+    onLessonDrop?: (e: React.DragEvent, lessonId: number) => void;
+    onLessonDragEnd?: () => void;
     onBulkUpload?: (platform: "youtube" | "cloudflare") => void;
     onBulkVturb?: () => void;
     youtubeConnected?: boolean;
@@ -42,7 +46,11 @@ export function ModuleCard({
     onEditLesson,
     onDeleteLesson,
     onToggleLessonStatus,
-    onReorderLessons,
+    dragOverLessonId,
+    onLessonDragStart,
+    onLessonDragOver,
+    onLessonDrop,
+    onLessonDragEnd,
     onBulkUpload,
     onBulkVturb,
     youtubeConnected,
@@ -51,40 +59,6 @@ export function ModuleCard({
 }: ModuleCardProps) {
     const [isOpen, setIsOpen] = useState(false);
     const lessonsCount = module.lessons.length;
-
-    // Lesson drag state
-    const [dragOverLessonId, setDragOverLessonId] = useState<number | null>(null);
-    const dragLessonRef = useRef<number | null>(null);
-
-    function handleLessonDragStart(e: React.DragEvent, lessonId: number) {
-        e.stopPropagation(); // prevent module drag
-        dragLessonRef.current = lessonId;
-    }
-
-    function handleLessonDragOver(e: React.DragEvent, lessonId: number) {
-        e.preventDefault();
-        e.stopPropagation();
-        if (dragLessonRef.current !== lessonId) setDragOverLessonId(lessonId);
-    }
-
-    function handleLessonDrop(targetId: number) {
-        const sourceId = dragLessonRef.current;
-        if (sourceId == null || sourceId === targetId) { cleanupLesson(); return; }
-        const ids = module.lessons.map(l => l.id);
-        const from = ids.indexOf(sourceId);
-        const to = ids.indexOf(targetId);
-        if (from === -1 || to === -1) { cleanupLesson(); return; }
-        const reordered = [...ids];
-        reordered.splice(from, 1);
-        reordered.splice(to, 0, sourceId);
-        onReorderLessons?.(reordered);
-        cleanupLesson();
-    }
-
-    function cleanupLesson() {
-        dragLessonRef.current = null;
-        setDragOverLessonId(null);
-    }
 
     return (
         <Collapsible open={isOpen} onOpenChange={setIsOpen}>
@@ -213,10 +187,10 @@ export function ModuleCard({
                                 <div
                                     key={lesson.id}
                                     draggable
-                                    onDragStart={(e) => handleLessonDragStart(e, lesson.id)}
-                                    onDragOver={(e) => handleLessonDragOver(e, lesson.id)}
-                                    onDrop={() => handleLessonDrop(lesson.id)}
-                                    onDragEnd={cleanupLesson}
+                                    onDragStart={(e) => onLessonDragStart?.(e, lesson.id)}
+                                    onDragOver={(e) => onLessonDragOver?.(e, lesson.id)}
+                                    onDrop={(e) => onLessonDrop?.(e, lesson.id)}
+                                    onDragEnd={onLessonDragEnd}
                                     className={`transition-all duration-150 ${dragOverLessonId === lesson.id ? "ring-2 ring-primary/40 rounded-lg" : ""
                                         }`}
                                 >

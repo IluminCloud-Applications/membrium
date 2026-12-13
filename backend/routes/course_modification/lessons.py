@@ -233,6 +233,65 @@ def reorder_lessons():
     return jsonify({'success': True})
 
 
+@lessons_bp.route('/lessons/<int:lesson_id>/move', methods=['POST'])
+@admin_required
+def move_lesson(lesson_id):
+    """Move a lesson to another module within the same course and update ordering."""
+    lesson = Lesson.query.get_or_404(lesson_id)
+    data = request.get_json() or {}
+    target_module_id = data.get('target_module_id')
+    if not target_module_id:
+        return jsonify({'success': False, 'message': 'target_module_id é obrigatório'}), 400
+
+    target_module = Module.query.get_or_404(target_module_id)
+    source_module_id = lesson.module_id
+    course_id = lesson.module.course_id
+
+    if target_module.course_id != course_id:
+        return jsonify({'success': False, 'message': 'O módulo de destino deve pertencer ao mesmo curso'}), 400
+
+    target_order = data.get('target_order')
+    source_order = data.get('source_order')
+
+    if source_module_id != target_module.id:
+        lesson.module_id = target_module.id
+        db.session.flush()
+
+    if isinstance(target_order, list) and target_order:
+        for index, lid in enumerate(target_order, start=1):
+            item = Lesson.query.get(lid)
+            if item and item.module_id == target_module.id:
+                item.order = index
+    elif source_module_id != target_module.id:
+        max_order = db.session.query(db.func.max(Lesson.order)).filter(
+            Lesson.module_id == target_module.id,
+            Lesson.id != lesson.id,
+        ).scalar() or 0
+        lesson.order = max_order + 1
+
+    if source_module_id != target_module.id:
+        if isinstance(source_order, list):
+            for index, lid in enumerate(source_order, start=1):
+                item = Lesson.query.get(lid)
+                if item and item.module_id == source_module_id:
+                    item.order = index
+        else:
+            remaining = Lesson.query.filter_by(module_id=source_module_id).order_by(Lesson.order).all()
+            for index, item in enumerate(remaining, start=1):
+                item.order = index
+
+    db.session.commit()
+
+    invalidate_lesson(course_id, source_module_id)
+    if target_module.id != source_module_id:
+        invalidate_lesson(course_id, target_module.id)
+
+    return jsonify({
+        'success': True,
+        'lesson': _serialize_lesson(lesson),
+    })
+
+
 @lessons_bp.route('/lessons/<int:lesson_id>/files/<int:file_id>', methods=['DELETE'])
 @admin_required
 def delete_lesson_file(lesson_id, file_id):
