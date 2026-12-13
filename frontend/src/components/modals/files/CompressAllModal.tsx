@@ -249,7 +249,7 @@ export function CompressAllModal({
                                 <p className="text-sm text-muted-foreground">
                                     <strong className="text-foreground">{total}</strong> imagem(ns) ainda não foram comprimidas.
                                     O processo converte para <strong className="text-foreground">WebP</strong> com qualidade 75 e
-                                    largura máxima de 1280px. Os links no banco são atualizados automaticamente.
+                                    largura máxima de 1280px (imagens de módulo usam qualidade 88 e até 1920px para manter nitidez). Os links no banco são atualizados automaticamente.
                                 </p>
                             )}
 

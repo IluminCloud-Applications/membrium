@@ -140,6 +140,13 @@ def compress_status():
     return jsonify({"total": len(images), "pending": len(pending)})
 
 
+def _is_module_image(filename: str) -> bool:
+    """Return True if the file is a module image (by prefix or DB reference)."""
+    if filename.startswith("module_"):
+        return True
+    return Module.query.filter(Module.image == filename).first() is not None
+
+
 @compress_bp.route("/compress-next", methods=["POST"])
 @admin_required
 def compress_next():
@@ -155,7 +162,11 @@ def compress_next():
     filename = pending[0]
     src_path = os.path.join(UPLOADS_DIR, filename)
 
-    success, message, new_filename = compress_image(src_path, UPLOADS_DIR)
+    success, message, new_filename = compress_image(
+        src_path,
+        UPLOADS_DIR,
+        is_module=_is_module_image(filename),
+    )
 
     if not success:
         return jsonify({"compressed": False, "error": message}), 500

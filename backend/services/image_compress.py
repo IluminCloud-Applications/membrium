@@ -2,9 +2,8 @@
 Image compression service.
 
 Converts any image to WebP with:
-  - Quality: 75
-  - Max width: 1280px (preserves aspect ratio)
-  - Compression method: 4 (fast + efficient)
+  - Default: Quality 75, Max width 1280px, Method 4 (fast + efficient)
+  - Module images: Quality 88, Max dimension 1920px (e.g. 1080x1920), Method 6 (high quality, lightweight)
 
 Naming convention: {original_stem}_compress.webp
 The original file is removed after successful compression.
@@ -14,13 +13,18 @@ import os
 from pathlib import Path
 from typing import Optional
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 logger = logging.getLogger("services.image_compress")
 
 WEBP_QUALITY = 75
 WEBP_METHOD = 4
 MAX_WIDTH = 1280
+
+MODULE_WEBP_QUALITY = 88
+MODULE_WEBP_METHOD = 6
+MODULE_MAX_DIMENSION = 1920
+
 COMPRESS_SUFFIX = "_compress"
 
 
@@ -47,9 +51,16 @@ def compressed_filename(original_filename: str) -> str:
     return f"{stem}{COMPRESS_SUFFIX}.webp"
 
 
-def compress_image(src_path: str, uploads_dir: str) -> tuple[bool, str, Optional[str]]:
+def compress_image(
+    src_path: str,
+    uploads_dir: str,
+    is_module: bool = False,
+) -> tuple[bool, str, Optional[str]]:
     """
     Compress a single image file.
+
+    Module images use higher quality (88, method 6) and a 1920px max dimension
+    (e.g. 1080x1920) so they stay sharp on large cards while remaining lightweight.
 
     Returns (success, message, new_filename | None).
     The original file is deleted on success.
@@ -68,22 +79,35 @@ def compress_image(src_path: str, uploads_dir: str) -> tuple[bool, str, Optional
     out_filename = compressed_filename(filename)
     out_path = os.path.join(uploads_dir, out_filename)
 
+    quality = MODULE_WEBP_QUALITY if is_module else WEBP_QUALITY
+    method = MODULE_WEBP_METHOD if is_module else WEBP_METHOD
+
     try:
         with Image.open(src_path) as img:
+            img = ImageOps.exif_transpose(img)
             # Convert to RGB so WebP encoder never complains about RGBA/palette
             img = img.convert("RGB")
 
-            # Resize if wider than MAX_WIDTH (keep aspect ratio)
-            if img.width > MAX_WIDTH:
-                ratio = MAX_WIDTH / img.width
-                new_height = int(img.height * ratio)
-                img = img.resize((MAX_WIDTH, new_height), Image.LANCZOS)
+            if is_module:
+                # Cap longest side at 1920px (e.g. 1080x1920 for 9:16, 1920x1080 for 16:9)
+                longest = max(img.width, img.height)
+                if longest > MODULE_MAX_DIMENSION:
+                    ratio = MODULE_MAX_DIMENSION / longest
+                    new_width = round(img.width * ratio)
+                    new_height = round(img.height * ratio)
+                    img = img.resize((new_width, new_height), Image.LANCZOS)
+            else:
+                # Resize if wider than MAX_WIDTH (keep aspect ratio)
+                if img.width > MAX_WIDTH:
+                    ratio = MAX_WIDTH / img.width
+                    new_height = int(img.height * ratio)
+                    img = img.resize((MAX_WIDTH, new_height), Image.LANCZOS)
 
             img.save(
                 out_path,
                 format="WEBP",
-                quality=WEBP_QUALITY,
-                method=WEBP_METHOD,
+                quality=quality,
+                method=method,
                 optimize=True,
             )
 

@@ -119,7 +119,7 @@ export function ModuleModal({
                     <div className="space-y-2">
                         <Label>Imagem do Módulo</Label>
                         <p className="text-xs text-muted-foreground">
-                            Recomendado: proporção 9:16 (720×1280)
+                            Recomendado: proporção 9:16 (1080×1920)
                         </p>
 
                         {form.imagePreview ? (
