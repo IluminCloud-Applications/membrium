@@ -25,14 +25,18 @@ function buildLessonFormData(data: LessonFormData, cloudflareUrlOverride?: strin
     const formData = new FormData();
     formData.append("title", data.title);
     formData.append("description", data.description);
-    formData.append("video_platform", data.videoPlatform);
+    // Direct CDN/MP4 URL is stored and handled as "cloudflare" on the backend
+    const backendPlatform = data.videoPlatform === "url" ? "cloudflare" : data.videoPlatform;
+    formData.append("video_platform", backendPlatform);
 
     if (data.videoPlatform === "custom") {
         formData.append("video_url", data.customVideoCode);
     } else if (data.videoPlatform === "vturb") {
         formData.append("video_url", data.vturbVideoId);
     } else if (data.videoPlatform === "cloudflare") {
-        formData.append("video_url", cloudflareUrlOverride ?? data.cloudflareUrl);
+        formData.append("video_url", (cloudflareUrlOverride ?? data.cloudflareUrl).trim());
+    } else if (data.videoPlatform === "url") {
+        formData.append("video_url", (data.videoUrl || data.cloudflareUrl).trim());
     } else if (data.videoPlatform === "none") {
         formData.append("video_url", "");
     } else {
@@ -138,7 +142,7 @@ export function useLessonUploadQueue(onLessonSaved: () => Promise<void> | void) 
                         const res = await courseModificationService.createLesson(nextJob.moduleId, formData);
                         if (res.transcript_imported) {
                             toast.success(
-                                nextJob.data.videoPlatform === "cloudflare"
+                                nextJob.data.videoPlatform === "cloudflare" || nextJob.data.videoPlatform === "url"
                                     ? `Transcrição agendada: ${nextJob.title}`
                                     : `Transcrição importada: ${nextJob.title}`
                             );

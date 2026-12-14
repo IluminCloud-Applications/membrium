@@ -188,13 +188,17 @@ export function CourseModificationPage() {
         const formData = new FormData();
         formData.append("title", data.title);
         formData.append("description", data.description);
-        formData.append("video_platform", data.videoPlatform);
+        // Direct CDN/MP4 URL is stored and handled as "cloudflare" on the backend
+        const backendPlatform = data.videoPlatform === "url" ? "cloudflare" : data.videoPlatform;
+        formData.append("video_platform", backendPlatform);
         if (data.videoPlatform === "custom") {
             formData.append("video_url", data.customVideoCode);
         } else if (data.videoPlatform === "vturb") {
             formData.append("video_url", data.vturbVideoId);
         } else if (data.videoPlatform === "cloudflare") {
-            formData.append("video_url", data.cloudflareUrl);
+            formData.append("video_url", data.cloudflareUrl.trim());
+        } else if (data.videoPlatform === "url") {
+            formData.append("video_url", (data.videoUrl || data.cloudflareUrl).trim());
         } else if (data.videoPlatform === "none") {
             formData.append("video_url", "");
         } else {

@@ -38,8 +38,8 @@ export function LessonFormRight({ form, onChange }: LessonFormRightProps) {
 
     return (
         <div className="space-y-5">
-            {/* CTA section — YouTube and Cloudflare R2 */}
-            {(form.videoPlatform === "youtube" || form.videoPlatform === "cloudflare") && (
+            {/* CTA section — YouTube, Cloudflare R2 and Direct URL */}
+            {(form.videoPlatform === "youtube" || form.videoPlatform === "cloudflare" || form.videoPlatform === "url") && (
                 <div className="space-y-4">
                     <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
                         <i className="ri-cursor-line text-primary" />

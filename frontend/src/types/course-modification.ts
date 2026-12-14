@@ -3,7 +3,7 @@
    Used across course editing components
    ============================================ */
 
-export type VideoPlatform = "youtube" | "custom" | "vturb" | "cloudflare" | "none";
+export type VideoPlatform = "youtube" | "custom" | "vturb" | "cloudflare" | "url" | "none";
 
 
 export interface LessonCTA {

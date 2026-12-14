@@ -74,6 +74,11 @@ export function LessonFormLeft({ form, onChange }: LessonFormLeftProps) {
         await uploadYouTubeFile(file);
     }
 
+    // If a lesson was saved as cloudflare (e.g. external CDN URL) while R2 integration is disabled,
+    // display it under the direct "url" option so the Select stays valid and editable.
+    const effectivePlatform: VideoPlatform =
+        form.videoPlatform === "cloudflare" && !cloudflareEnabled ? "url" : form.videoPlatform;
+
     return (
         <div className="space-y-5">
             {/* Section header */}
@@ -110,7 +115,7 @@ export function LessonFormLeft({ form, onChange }: LessonFormLeftProps) {
             <div className="space-y-2">
                 <Label>Plataforma de Vídeo</Label>
                 <Select
-                    value={form.videoPlatform}
+                    value={effectivePlatform}
                     onValueChange={(val: VideoPlatform) => onChange("videoPlatform", val)}
                 >
                     <SelectTrigger>
@@ -145,6 +150,12 @@ export function LessonFormLeft({ form, onChange }: LessonFormLeftProps) {
                                 </span>
                             </SelectItem>
                         )}
+                        <SelectItem value="url">
+                            <span className="flex items-center gap-2">
+                                <i className="ri-link text-emerald-500" />
+                                URL do Vídeo (CDN / MP4)
+                            </span>
+                        </SelectItem>
                         <SelectItem value="custom">
                             <span className="flex items-center gap-2">
                                 <i className="ri-code-s-slash-line text-blue-500" />
@@ -153,7 +164,7 @@ export function LessonFormLeft({ form, onChange }: LessonFormLeftProps) {
                         </SelectItem>
                     </SelectContent>
                 </Select>
-                {form.videoPlatform === "none" && (
+                {effectivePlatform === "none" && (
                     <p className="text-xs text-muted-foreground flex items-center gap-1.5">
                         <i className="ri-information-line" />
                         O PDF/material anexado será exibido diretamente na página da aula.
@@ -162,7 +173,7 @@ export function LessonFormLeft({ form, onChange }: LessonFormLeftProps) {
             </div>
 
             {/* Video URL / VTurb picker / Custom code */}
-            {form.videoPlatform === "youtube" && (
+            {effectivePlatform === "youtube" && (
                 <YouTubePlatformFields
                     form={form}
                     onChange={onChange}
@@ -175,18 +186,22 @@ export function LessonFormLeft({ form, onChange }: LessonFormLeftProps) {
                 />
             )}
 
-            {form.videoPlatform === "vturb" && (
+            {effectivePlatform === "vturb" && (
                 <VTurbPicker
                     vturbVideoId={form.vturbVideoId}
                     onChange={(id) => onChange("vturbVideoId", id)}
                 />
             )}
 
-            {form.videoPlatform === "cloudflare" && (
+            {effectivePlatform === "cloudflare" && (
                 <CloudflarePlatformFields form={form} onChange={onChange} />
             )}
 
-            {form.videoPlatform === "custom" && (
+            {effectivePlatform === "url" && (
+                <DirectUrlPlatformFields form={form} onChange={onChange} />
+            )}
+
+            {effectivePlatform === "custom" && (
                 <div className="space-y-4">
                     <div className="space-y-2">
                         <Label htmlFor="lesson-custom-code">Código Embed</Label>
@@ -237,6 +252,11 @@ function CloudflarePlatformFields({ form, onChange }: CloudflarePlatformFieldsPr
             if (video) onChange("cloudflareFile", video);
         },
     });
+
+    // If a lesson was saved as cloudflare (e.g. external CDN URL) while R2 integration is disabled,
+    // display it under the direct "url" option so the Select stays valid and editable.
+    const effectivePlatform: VideoPlatform =
+        form.videoPlatform === "cloudflare" && !cloudflareEnabled ? "url" : form.videoPlatform;
 
     return (
         <div className="space-y-3" {...dropProps}>
@@ -294,15 +314,67 @@ function CloudflarePlatformFields({ form, onChange }: CloudflarePlatformFieldsPr
                 </Button>
             )}
 
-            {existingUrl && !file && (
-                <p className="text-xs text-muted-foreground break-all">
-                    <i className="ri-link mr-1" />
-                    {existingUrl}
-                </p>
+            {!file && (
+                <div className="space-y-1.5">
+                    <Label htmlFor="lesson-cloudflare-url" className="text-xs text-muted-foreground">
+                        ou cole a URL do vídeo (R2 / CDN)
+                    </Label>
+                    <div className="relative">
+                        <i className="ri-link absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm" />
+                        <Input
+                            id="lesson-cloudflare-url"
+                            type="url"
+                            placeholder="https://pub-xxx.r2.dev/video.mp4"
+                            value={existingUrl}
+                            onChange={(e) => onChange("cloudflareUrl", e.target.value)}
+                            className="pl-9"
+                        />
+                    </div>
+                </div>
             )}
 
             <p className="text-[11px] text-muted-foreground">
                 O vídeo é enviado diretamente para o seu bucket R2 em segundo plano, permitindo continuar criando outras aulas.
+            </p>
+        </div>
+    );
+}
+
+/* ---- Direct CDN / MP4 URL platform fields ---- */
+
+interface DirectUrlPlatformFieldsProps {
+    form: LessonFormData;
+    onChange: (field: keyof LessonFormData, value: unknown) => void;
+}
+
+function DirectUrlPlatformFields({ form, onChange }: DirectUrlPlatformFieldsProps) {
+    const value = form.videoUrl || form.cloudflareUrl;
+
+    function handleUrlChange(val: string) {
+        onChange("videoUrl", val);
+        if (form.videoPlatform === "cloudflare") {
+            onChange("cloudflareUrl", val);
+        }
+    }
+
+    return (
+        <div className="space-y-3">
+            <div className="space-y-2">
+                <Label htmlFor="lesson-direct-video-url">URL do Vídeo</Label>
+                <div className="relative">
+                    <i className="ri-link absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm" />
+                    <Input
+                        id="lesson-direct-video-url"
+                        type="url"
+                        placeholder="https://cdn.exemplo.com/aula.mp4"
+                        value={value}
+                        onChange={(e) => handleUrlChange(e.target.value)}
+                        className="pl-9"
+                    />
+                </div>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+                Cole a URL direta do vídeo hospedado em uma CDN externa (Cloudflare R2, Bunny, S3, etc.). Suporta MP4, HLS (.m3u8) e WebM.
             </p>
         </div>
     );
@@ -331,6 +403,11 @@ function YouTubePlatformFields({
             if (video) onDropVideo(video);
         },
     });
+
+    // If a lesson was saved as cloudflare (e.g. external CDN URL) while R2 integration is disabled,
+    // display it under the direct "url" option so the Select stays valid and editable.
+    const effectivePlatform: VideoPlatform =
+        form.videoPlatform === "cloudflare" && !cloudflareEnabled ? "url" : form.videoPlatform;
 
     return (
         <div className="space-y-3">
