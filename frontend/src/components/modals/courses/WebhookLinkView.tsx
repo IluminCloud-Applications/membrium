@@ -1,13 +1,25 @@
 import { useState } from "react";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import type { WebhookPlatform } from "./WebhookModal";
 
 interface WebhookLinkViewProps {
     platform: WebhookPlatform;
     webhookUrl: string;
+    isOrderBump?: boolean;
+    requirePrincipal?: boolean;
+    onRequirePrincipalChange?: (checked: boolean) => void;
     onBack: () => void;
 }
 
-export function WebhookLinkView({ platform, webhookUrl, onBack }: WebhookLinkViewProps) {
+export function WebhookLinkView({
+    platform,
+    webhookUrl,
+    isOrderBump = false,
+    requirePrincipal = false,
+    onRequirePrincipalChange,
+    onBack,
+}: WebhookLinkViewProps) {
     const [copied, setCopied] = useState(false);
 
     function handleCopy() {
@@ -30,6 +42,25 @@ export function WebhookLinkView({ platform, webhookUrl, onBack }: WebhookLinkVie
                     <p className="text-xs text-muted-foreground">Webhook configurado</p>
                 </div>
             </div>
+
+            {/* Toggle Order Bump */}
+            {isOrderBump && (
+                <div className="flex items-center justify-between gap-3 p-3 rounded-xl border bg-amber-500/5 border-amber-500/20">
+                    <div className="space-y-0.5">
+                        <Label htmlFor="require-principal-toggle" className="text-sm font-medium cursor-pointer">
+                            Exigir curso principal
+                        </Label>
+                        <p className="text-xs text-muted-foreground">
+                            Só cadastra o aluno neste order bump se ele já tiver acesso a um curso principal.
+                        </p>
+                    </div>
+                    <Switch
+                        id="require-principal-toggle"
+                        checked={requirePrincipal}
+                        onCheckedChange={onRequirePrincipalChange}
+                    />
+                </div>
+            )}
 
             {/* Link */}
             <div className="space-y-2">

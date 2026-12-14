@@ -71,6 +71,16 @@ def list_platforms():
     }), 200
 
 
+def _is_require_principal_enabled() -> bool:
+    """Verifica se a query string exige que o aluno já possua um curso principal."""
+    val = (
+        request.args.get('require_principal')
+        or request.args.get('principal')
+        or ''
+    ).strip().lower()
+    return val in ('1', 'true', 'yes', 'sim')
+
+
 @webhook_bp.route('/webhook/<platform>/<uuid>', methods=['POST'])
 def receive_webhook(platform, uuid):
     """Rota principal de webhook — recebe dados de qualquer plataforma para curso ou combo."""
@@ -128,6 +138,7 @@ def receive_webhook(platform, uuid):
             add=result['add'],
             phone=result.get('phone'),
             extra_data=result.get('metadata'),
+            require_principal=_is_require_principal_enabled(),
         )
     except Exception as e:
         db.session.rollback()
@@ -172,4 +183,5 @@ def _handle_activecampaign(course, combo=None):
         add=result['add'],
         phone=result.get('phone'),
         extra_data=result.get('metadata'),
+        require_principal=_is_require_principal_enabled(),
     )

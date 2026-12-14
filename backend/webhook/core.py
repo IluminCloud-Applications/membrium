@@ -294,7 +294,14 @@ def record_student_course_event(
     flag_modified(student, 'extra_data')
 
 
-def process_student(nome, email, course_id, add=True, password=None, phone=None, extra_data=None):
+def _student_has_principal_course(student):
+    """Retorna True se o estudante possuir ao menos um curso com categoria 'principal'."""
+    if not student:
+        return False
+    return any((c.category or 'principal') == 'principal' for c in (student.courses or []))
+
+
+def process_student(nome, email, course_id, add=True, password=None, phone=None, extra_data=None, require_principal=False):
     """
     Processa adição/remoção de aluno e envia notificações.
 
@@ -306,6 +313,7 @@ def process_student(nome, email, course_id, add=True, password=None, phone=None,
         password: Senha (opcional, gera padrão se não fornecida)
         phone: Telefone (opcional)
         extra_data: Dados extras da plataforma (opcional)
+        require_principal: Se True, só adiciona se o aluno já tiver acesso a um curso principal
     """
     email = (email or '').strip().lower()[:120]
     nome = (nome or '').strip()[:120] or 'Aluno'
@@ -320,6 +328,17 @@ def process_student(nome, email, course_id, add=True, password=None, phone=None,
         return jsonify({'error': 'Curso não encontrado'}), 404
 
     student = Student.query.filter(db.func.lower(Student.email) == email).first()
+
+    if add and require_principal and not _student_has_principal_course(student):
+        logger.info(
+            f"[Webhook] Ignorado para {email} no curso '{course.name}' (id={course.id}): "
+            "aluno não possui acesso a nenhum curso principal."
+        )
+        return jsonify({
+            'message': 'Webhook ignorado: aluno não possui acesso ao curso principal',
+            'skipped': True,
+            'reason': 'missing_principal_course',
+        }), 200
 
     if not student and add:
         _, signup_config = get_integration('student_signup')

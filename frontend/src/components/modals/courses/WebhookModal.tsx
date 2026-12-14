@@ -9,7 +9,7 @@ import {
 import { WebhookPlatformList } from "./WebhookPlatformList";
 import { WebhookLinkView } from "./WebhookLinkView";
 import { apiClient } from "@/services/apiClient";
-import type { Course } from "@/types/course";
+import type { Course, CourseCategory } from "@/types/course";
 
 export interface WebhookPlatform {
     id: string;
@@ -25,6 +25,7 @@ interface PlatformsResponse {
 export interface WebhookTarget {
     name: string;
     uuid?: string;
+    category?: CourseCategory;
 }
 
 interface WebhookModalProps {
@@ -37,9 +38,13 @@ export function WebhookModal({ open, onOpenChange, course }: WebhookModalProps) 
     const [platforms, setPlatforms] = useState<WebhookPlatform[]>([]);
     const [selectedPlatform, setSelectedPlatform] = useState<WebhookPlatform | null>(null);
     const [baseUrl, setBaseUrl] = useState("");
+    const [requirePrincipal, setRequirePrincipal] = useState(false);
+
+    const isOrderBump = course?.category === "order_bump";
 
     useEffect(() => {
         if (open) {
+            setRequirePrincipal(course?.category === "order_bump");
             apiClient.get<PlatformsResponse>("/webhook/platforms")
                 .then((data) => {
                     setPlatforms(data.platforms);
@@ -48,13 +53,17 @@ export function WebhookModal({ open, onOpenChange, course }: WebhookModalProps) 
                 .catch((err) => console.error("Erro ao carregar plataformas:", err));
         } else {
             setSelectedPlatform(null);
+            setRequirePrincipal(false);
         }
-    }, [open]);
+    }, [open, course?.category]);
 
     const httpsBaseUrl = baseUrl.replace(/^http:\/\//, "https://");
-    const webhookUrl = selectedPlatform && course
+    const baseWebhookUrl = selectedPlatform && course
         ? `${httpsBaseUrl}/webhook/${selectedPlatform.id}/${course.uuid}`
         : "";
+    const webhookUrl = baseWebhookUrl && isOrderBump && requirePrincipal
+        ? `${baseWebhookUrl}${baseWebhookUrl.includes("?") ? "&" : "?"}require_principal=true`
+        : baseWebhookUrl;
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -76,6 +85,9 @@ export function WebhookModal({ open, onOpenChange, course }: WebhookModalProps) 
                     <WebhookLinkView
                         platform={selectedPlatform}
                         webhookUrl={webhookUrl}
+                        isOrderBump={isOrderBump}
+                        requirePrincipal={requirePrincipal}
+                        onRequirePrincipalChange={setRequirePrincipal}
                         onBack={() => setSelectedPlatform(null)}
                     />
                 ) : (
