@@ -253,11 +253,6 @@ function CloudflarePlatformFields({ form, onChange }: CloudflarePlatformFieldsPr
         },
     });
 
-    // If a lesson was saved as cloudflare (e.g. external CDN URL) while R2 integration is disabled,
-    // display it under the direct "url" option so the Select stays valid and editable.
-    const effectivePlatform: VideoPlatform =
-        form.videoPlatform === "cloudflare" && !cloudflareEnabled ? "url" : form.videoPlatform;
-
     return (
         <div className="space-y-3" {...dropProps}>
             <Label>Vídeo</Label>
@@ -403,11 +398,6 @@ function YouTubePlatformFields({
             if (video) onDropVideo(video);
         },
     });
-
-    // If a lesson was saved as cloudflare (e.g. external CDN URL) while R2 integration is disabled,
-    // display it under the direct "url" option so the Select stays valid and editable.
-    const effectivePlatform: VideoPlatform =
-        form.videoPlatform === "cloudflare" && !cloudflareEnabled ? "url" : form.videoPlatform;
 
     return (
         <div className="space-y-3">
