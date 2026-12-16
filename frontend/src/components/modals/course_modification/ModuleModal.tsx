@@ -13,6 +13,9 @@ import { Switch } from "@/components/ui/switch";
 import type { CourseModule, ModuleFormData } from "@/types/course-modification";
 import { BannerPromptModal } from "@/components/modals/course_modification/BannerPromptModal";
 import { useFileDrop } from "@/hooks/useFileDrop";
+import { isVideoUrl, getVideoPosterUrl } from "@/utils/mediaUtils";
+import { optimizeMediaVideo } from "@/utils/videoMediaOptimizer";
+import { toast } from "sonner";
 
 interface ModuleModalProps {
     open: boolean;
@@ -25,6 +28,7 @@ interface ModuleModalProps {
 const emptyForm: ModuleFormData = {
     name: "",
     imageFile: null,
+    posterFile: null,
     imagePreview: null,
     hasDelayedUnlock: false,
     unlockAfterDays: 0,
@@ -39,14 +43,17 @@ export function ModuleModal({
 }: ModuleModalProps) {
     const [form, setForm] = useState<ModuleFormData>(emptyForm);
     const [bannerPromptOpen, setBannerPromptOpen] = useState(false);
+    const [optimizingProgress, setOptimizingProgress] = useState<number | null>(null);
     const fileRef = useRef<HTMLInputElement>(null);
     const isEditing = !!editModule;
 
     useEffect(() => {
+        setOptimizingProgress(null);
         if (editModule) {
             setForm({
                 name: editModule.name,
                 imageFile: null,
+                posterFile: null,
                 imagePreview: editModule.image,
                 hasDelayedUnlock: editModule.hasDelayedUnlock ?? false,
                 unlockAfterDays: editModule.unlockAfterDays ?? 0,
@@ -56,28 +63,59 @@ export function ModuleModal({
         }
     }, [editModule, open]);
 
-    function setModuleImageFile(file: File | null) {
-        if (file && file.type.startsWith("image/")) {
+    async function setModuleMediaFile(file: File | null) {
+        if (!file) return;
+        if (file.type.startsWith("image/")) {
             const preview = URL.createObjectURL(file);
-            setForm((prev) => ({ ...prev, imageFile: file, imagePreview: preview }));
+            setForm((prev) => ({ ...prev, imageFile: file, posterFile: null, imagePreview: preview }));
+            return;
+        }
+        if (file.type.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(file.name)) {
+            setOptimizingProgress(0);
+            try {
+                const optimized = await optimizeMediaVideo(file, "module", (pct) => {
+                    setOptimizingProgress(pct);
+                });
+                const preview = URL.createObjectURL(optimized.videoFile);
+                setForm((prev) => ({
+                    ...prev,
+                    imageFile: optimized.videoFile,
+                    posterFile: optimized.posterFile,
+                    imagePreview: preview,
+                }));
+                if (optimized.wasTrimmed) {
+                    toast.info("Vídeo ajustado para loop de 5s em 480p.");
+                }
+            } catch (err) {
+                toast.error(err instanceof Error ? err.message : "Erro ao processar vídeo.");
+            } finally {
+                setOptimizingProgress(null);
+                if (fileRef.current) fileRef.current.value = "";
+            }
         }
     }
 
     function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-        setModuleImageFile(e.target.files?.[0] ?? null);
+        void setModuleMediaFile(e.target.files?.[0] ?? null);
     }
 
     const { isDragging: isDraggingImage, dropProps: imageDropProps } = useFileDrop({
         onDropFiles: (files) => {
-            const img = files.find((f) => f.type.startsWith("image/"));
-            if (img) setModuleImageFile(img);
+            const media = files.find(
+                (f) => f.type.startsWith("image/") || f.type.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(f.name),
+            );
+            if (media) void setModuleMediaFile(media);
         },
     });
 
     function handleRemoveImage() {
-        setForm((prev) => ({ ...prev, imageFile: null, imagePreview: null }));
+        setForm((prev) => ({ ...prev, imageFile: null, posterFile: null, imagePreview: null }));
         if (fileRef.current) fileRef.current.value = "";
     }
+
+    const isVideoPreview = Boolean(
+        form.imageFile?.type.startsWith("video/") || isVideoUrl(form.imagePreview),
+    );
 
     function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
@@ -115,12 +153,30 @@ export function ModuleModal({
                         />
                     </div>
 
-                    {/* Image */}
+                    {/* Image or Video */}
                     <div className="space-y-2">
-                        <Label>Imagem do Módulo</Label>
+                        <Label>Capa do Módulo (Imagem ou Vídeo)</Label>
                         <p className="text-xs text-muted-foreground">
-                            Recomendado: proporção 9:16 (1080×1920)
+                            Recomendado: 9:16 — imagem (1080×1920) ou vídeo curto em loop (até 5s, otimizado para 480p)
                         </p>
+
+                        {optimizingProgress !== null && (
+                            <div className="rounded-lg border bg-muted/40 p-3 space-y-2">
+                                <div className="flex items-center justify-between text-xs font-medium">
+                                    <span className="flex items-center gap-1.5 text-primary">
+                                        <i className="ri-loader-4-line animate-spin" />
+                                        Otimizando vídeo no navegador (480p)...
+                                    </span>
+                                    <span>{optimizingProgress}%</span>
+                                </div>
+                                <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                                    <div
+                                        className="h-full bg-primary transition-all duration-200"
+                                        style={{ width: `${optimizingProgress}%` }}
+                                    />
+                                </div>
+                            </div>
+                        )}
 
                         {form.imagePreview ? (
                             <div
@@ -130,11 +186,23 @@ export function ModuleModal({
                                 }`}
                             >
                                 <div className="relative rounded-lg overflow-hidden border bg-muted max-w-[200px]">
-                                    <img
-                                        src={form.imagePreview}
-                                        alt="Preview"
-                                        className="w-full h-auto object-cover"
-                                    />
+                                    {isVideoPreview ? (
+                                        <video
+                                            src={form.imagePreview}
+                                            poster={getVideoPosterUrl(form.imagePreview)}
+                                            autoPlay
+                                            loop
+                                            muted
+                                            playsInline
+                                            className="w-full h-auto object-cover"
+                                        />
+                                    ) : (
+                                        <img
+                                            src={form.imagePreview}
+                                            alt="Preview"
+                                            className="w-full h-auto object-cover"
+                                        />
+                                    )}
                                     {isDraggingImage && (
                                         <div className="absolute inset-0 bg-primary/20 backdrop-blur-[1px] flex flex-col items-center justify-center gap-1 text-primary font-medium text-xs border-2 border-dashed border-primary rounded-lg">
                                             <i className="ri-download-2-line text-xl" />
@@ -148,6 +216,7 @@ export function ModuleModal({
                                         variant="outline"
                                         size="sm"
                                         onClick={() => fileRef.current?.click()}
+                                        disabled={optimizingProgress !== null}
                                         className="gap-1.5"
                                     >
                                         <i className="ri-image-edit-line" />
@@ -158,6 +227,7 @@ export function ModuleModal({
                                         variant="outline"
                                         size="sm"
                                         onClick={handleRemoveImage}
+                                        disabled={optimizingProgress !== null}
                                         className="gap-1.5 text-destructive hover:text-destructive"
                                     >
                                         <i className="ri-delete-bin-line" />
@@ -168,7 +238,7 @@ export function ModuleModal({
                                         variant="outline"
                                         size="sm"
                                         onClick={() => setBannerPromptOpen(true)}
-                                        disabled={!form.name.trim()}
+                                        disabled={!form.name.trim() || optimizingProgress !== null}
                                         className="gap-1.5 text-primary border-primary/40 hover:bg-primary/5"
                                     >
                                         <i className="ri-magic-line" />
@@ -181,6 +251,7 @@ export function ModuleModal({
                                 <button
                                     type="button"
                                     onClick={() => fileRef.current?.click()}
+                                    disabled={optimizingProgress !== null}
                                     {...imageDropProps}
                                     className={`w-full border-2 border-dashed rounded-lg p-6 flex flex-col items-center justify-center gap-2 transition-all cursor-pointer ${
                                         isDraggingImage
@@ -190,7 +261,7 @@ export function ModuleModal({
                                 >
                                     <i className={`${isDraggingImage ? "ri-download-2-line" : "ri-image-add-line"} text-3xl`} />
                                     <p className="text-sm font-medium">
-                                        {isDraggingImage ? "Solte a imagem aqui" : "Clique ou arraste uma imagem"}
+                                        {isDraggingImage ? "Solte a mídia aqui" : "Clique ou arraste uma imagem ou vídeo"}
                                     </p>
                                 </button>
                                 <Button
@@ -198,7 +269,7 @@ export function ModuleModal({
                                     variant="outline"
                                     size="sm"
                                     onClick={() => setBannerPromptOpen(true)}
-                                        disabled={!form.name.trim()}
+                                        disabled={!form.name.trim() || optimizingProgress !== null}
                                     className="w-full gap-1.5 text-primary border-primary/40 hover:bg-primary/5"
                                 >
                                     <i className="ri-magic-line" />
@@ -210,7 +281,7 @@ export function ModuleModal({
                         <input
                             ref={fileRef}
                             type="file"
-                            accept="image/*"
+                            accept="image/*,video/mp4,video/webm,video/quicktime"
                             onChange={handleFileChange}
                             className="hidden"
                         />
@@ -279,7 +350,7 @@ export function ModuleModal({
                         <Button
                             type="submit"
                             className="btn-brand"
-                            disabled={isLoading || !form.name.trim()}
+                            disabled={isLoading || optimizingProgress !== null || !form.name.trim()}
                         >
                             {isLoading ? (
                                 <span className="flex items-center gap-2">

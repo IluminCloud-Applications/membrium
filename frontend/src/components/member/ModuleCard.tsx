@@ -1,5 +1,7 @@
 import type { MemberModule } from "@/types/member";
 import { LazyImage } from "@/components/ui/LazyImage";
+import { LazyVideo } from "@/components/ui/LazyVideo";
+import { isVideoUrl, getVideoPosterUrl } from "@/utils/mediaUtils";
 
 interface ModuleCardProps {
     module: MemberModule;
@@ -37,14 +39,25 @@ export function ModuleCard({ module, index, onClick, hideModuleInfo, hasAccess, 
         >
             <div className="member-module-image-wrap">
                 {module.image ? (
-                    <LazyImage
-                        src={`/static/uploads/${module.image}`}
-                        alt={module.name}
-                        className="member-module-image"
-                        draggable={false}
-                        rootMargin="300px"
-                        fallbackIcon="ri-folder-video-line"
-                    />
+                    isVideoUrl(module.image) ? (
+                        <LazyVideo
+                            src={`/static/uploads/${module.image}`}
+                            poster={getVideoPosterUrl(`/static/uploads/${module.image}`)}
+                            alt={module.name}
+                            className="member-module-image"
+                            rootMargin="300px"
+                            fallbackIcon="ri-folder-video-line"
+                        />
+                    ) : (
+                        <LazyImage
+                            src={`/static/uploads/${module.image}`}
+                            alt={module.name}
+                            className="member-module-image"
+                            draggable={false}
+                            rootMargin="300px"
+                            fallbackIcon="ri-folder-video-line"
+                        />
+                    )
                 ) : (
                     <div className="member-module-placeholder">
                         <i className="ri-folder-video-line" />

@@ -9,6 +9,7 @@ import json
 import zipfile
 import io
 import logging
+from services.media_helpers import poster_filename_for
 
 logger = logging.getLogger("routes.course_modification.export_import")
 
@@ -71,14 +72,22 @@ def _serialize_lesson_for_export(lesson):
 
 
 def _collect_asset_filenames(course_data):
-    """Collect all asset filenames referenced in the course data."""
+    """Collect all asset filenames referenced in the course data (including paired video posters)."""
     filenames = []
     for field in ['cover_desktop', 'cover_mobile', 'image']:
-        if course_data.get(field):
-            filenames.append(course_data[field])
+        val = course_data.get(field)
+        if val:
+            filenames.append(val)
+            poster = poster_filename_for(val)
+            if poster and os.path.exists(os.path.join(UPLOAD_DIR, poster)):
+                filenames.append(poster)
     for module in course_data.get('modules', []):
-        if module.get('image'):
-            filenames.append(module['image'])
+        mod_img = module.get('image')
+        if mod_img:
+            filenames.append(mod_img)
+            poster = poster_filename_for(mod_img)
+            if poster and os.path.exists(os.path.join(UPLOAD_DIR, poster)):
+                filenames.append(poster)
         for lesson in module.get('lessons', []):
             for doc in lesson.get('documents', []):
                 if doc.get('filename'):
@@ -180,7 +189,12 @@ def _extract_and_map_assets(zf, course_data):
     filename_map = {}
     asset_filenames = _collect_asset_filenames(course_data)
 
+    # Extract non-poster assets first so paired _poster.webp files can mirror the new video stem
+    poster_assets = []
     for old_filename in asset_filenames:
+        if old_filename.endswith('_poster.webp'):
+            poster_assets.append(old_filename)
+            continue
         zip_path = f'assets/{old_filename}'
         if zip_path in zf.namelist():
             new_filename = _generate_unique_filename(old_filename)
@@ -190,6 +204,23 @@ def _extract_and_map_assets(zf, course_data):
             filename_map[old_filename] = new_filename
         else:
             logger.warning(f"Asset not in ZIP, skipping: {zip_path}")
+
+    for old_poster in poster_assets:
+        zip_path = f'assets/{old_poster}'
+        if zip_path not in zf.namelist():
+            continue
+        # Match paired video filename to preserve `<new_video_stem>_poster.webp`
+        old_stem = old_poster[:-len('_poster.webp')]
+        paired_new_video = next(
+            (new_f for old_f, new_f in filename_map.items() if os.path.splitext(old_f)[0] == old_stem),
+            None,
+        )
+        new_poster = poster_filename_for(paired_new_video) if paired_new_video else _generate_unique_filename(old_poster)
+        if new_poster:
+            dest_path = os.path.join(UPLOAD_DIR, new_poster)
+            with zf.open(zip_path) as src, open(dest_path, 'wb') as dst:
+                dst.write(src.read())
+            filename_map[old_poster] = new_poster
 
     return filename_map
 

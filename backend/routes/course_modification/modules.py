@@ -6,6 +6,7 @@ from db.utils import ensure_upload_directory
 from models import Admin, Course, Module, Lesson, FAQ, LessonTranscript, Document
 import os
 from cache import invalidate_module, invalidate_course
+from services.media_helpers import save_uploaded_media, remove_media_and_poster
 
 modules_bp = Blueprint('course_mod_modules', __name__)
 
@@ -28,6 +29,7 @@ def create_module(course_id):
     course = Course.query.get_or_404(course_id)
     name = request.form.get('name', '').strip()
     image = request.files.get('image')
+    poster = request.files.get('poster')
     unlock_after_days = int(request.form.get('unlock_after_days', 0))
 
     if not name:
@@ -36,8 +38,12 @@ def create_module(course_id):
     filename = None
     if image:
         ensure_upload_directory()
-        filename = f"module_{datetime.now().strftime('%Y%m%d%H%M%S')}.jpg"
-        image.save(os.path.join('static/uploads', filename))
+        filename = save_uploaded_media(
+            image,
+            f"module_{datetime.now().strftime('%Y%m%d%H%M%S')}",
+            'static/uploads',
+            poster_file=poster,
+        )
 
     new_module = Module(
         name=name,
@@ -75,22 +81,23 @@ def update_module(module_id):
             module.unlock_after_days = int(unlock)
 
         image = request.files.get('image')
+        poster = request.files.get('poster')
         if image:
             ensure_upload_directory()
-            filename = f"module_{datetime.now().strftime('%Y%m%d%H%M%S')}.jpg"
-            image.save(os.path.join('static/uploads', filename))
+            filename = save_uploaded_media(
+                image,
+                f"module_{datetime.now().strftime('%Y%m%d%H%M%S')}",
+                'static/uploads',
+                poster_file=poster,
+            )
             if module.image:
-                old_path = os.path.join('static/uploads', module.image)
-                if os.path.exists(old_path):
-                    os.remove(old_path)
+                remove_media_and_poster(module.image, 'static/uploads')
             module.image = filename
 
         # Handle image removal
         if request.form.get('image_removed') == 'true' and not image:
             if module.image:
-                old_path = os.path.join('static/uploads', module.image)
-                if os.path.exists(old_path):
-                    os.remove(old_path)
+                remove_media_and_poster(module.image, 'static/uploads')
                 module.image = None
 
         db.session.commit()
@@ -127,9 +134,7 @@ def delete_module(module_id):
             db.session.delete(lesson)
 
         if module.image:
-            image_path = os.path.join('static/uploads', module.image)
-            if os.path.exists(image_path):
-                os.remove(image_path)
+            remove_media_and_poster(module.image, 'static/uploads')
 
         course_id = module.course_id
         db.session.delete(module)

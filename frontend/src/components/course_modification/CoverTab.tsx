@@ -1,13 +1,16 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import type { CourseCover } from "@/types/course-modification";
+import { isVideoUrl, getVideoPosterUrl } from "@/utils/mediaUtils";
+import { optimizeMediaVideo, type VideoMediaPreset } from "@/utils/videoMediaOptimizer";
+import { toast } from "sonner";
 
 interface CoverTabProps {
     cover: CourseCover;
     category?: string;
     hasPrincipalCover?: boolean;
-    onCoverChange: (type: "desktop" | "mobile", file: File | null) => void;
+    onCoverChange: (type: "desktop" | "mobile", file: File | null, posterFile?: File | null) => void;
     onCoverDelete: (type: "desktop" | "mobile") => void;
 }
 
@@ -49,7 +52,7 @@ export function CoverTab({
                         <div>
                             <h4 className="text-sm font-semibold">Sobre o Cover</h4>
                             <p className="text-sm text-muted-foreground mt-0.5">
-                                O cover é a imagem de apresentação que aparece acima dos módulos do curso.
+                                O cover é a mídia de apresentação (imagem ou vídeo em loop de até 5s) que aparece acima dos módulos do curso.
                                 Você pode definir um cover diferente para desktop e mobile para melhor experiência.
                             </p>
                         </div>
@@ -61,24 +64,26 @@ export function CoverTab({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <CoverUpload
                     label="Cover Desktop"
-                    recommendation="Recomendado: 16:9 (1920×1080)"
+                    recommendation="Recomendado: 16:9 (1920×1080) ou vídeo 1080p até 5s"
                     icon="ri-computer-line"
                     aspectRatio="16/9"
+                    videoPreset="cover-desktop"
                     coverUrl={cover.desktop}
                     inputRef={desktopRef}
-                    onFileChange={(file) => onCoverChange("desktop", file)}
+                    onFileChange={(file, poster) => onCoverChange("desktop", file, poster)}
                     onDelete={() => onCoverDelete("desktop")}
                 />
 
                 <CoverUpload
                     label="Cover Mobile"
-                    recommendation="Recomendado: 9:16 (600×1050)"
+                    recommendation="Recomendado: 9:16 (1080×1920) ou vídeo 1080p até 5s"
                     icon="ri-smartphone-line"
                     aspectRatio="9/16"
                     maxWidth="200px"
+                    videoPreset="cover-mobile"
                     coverUrl={cover.mobile}
                     inputRef={mobileRef}
-                    onFileChange={(file) => onCoverChange("mobile", file)}
+                    onFileChange={(file, poster) => onCoverChange("mobile", file, poster)}
                     onDelete={() => onCoverDelete("mobile")}
                 />
             </div>
@@ -94,9 +99,10 @@ interface CoverUploadProps {
     icon: string;
     aspectRatio?: string;
     maxWidth?: string;
+    videoPreset: VideoMediaPreset;
     coverUrl: string | null;
     inputRef: React.RefObject<HTMLInputElement | null>;
-    onFileChange: (file: File | null) => void;
+    onFileChange: (file: File | null, posterFile?: File | null) => void;
     onDelete: () => void;
 }
 
@@ -106,15 +112,41 @@ function CoverUpload({
     icon,
     aspectRatio = "16/9",
     maxWidth,
+    videoPreset,
     coverUrl,
     inputRef,
     onFileChange,
     onDelete,
 }: CoverUploadProps) {
-    function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const [optimizingProgress, setOptimizingProgress] = useState<number | null>(null);
+
+    async function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0] ?? null;
-        onFileChange(file);
+        if (!file) return;
+
+        if (file.type.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(file.name)) {
+            setOptimizingProgress(0);
+            try {
+                const optimized = await optimizeMediaVideo(file, videoPreset, (pct) => {
+                    setOptimizingProgress(pct);
+                });
+                if (optimized.wasTrimmed) {
+                    toast.info("Vídeo ajustado para loop de 5s.");
+                }
+                onFileChange(optimized.videoFile, optimized.posterFile);
+            } catch (err) {
+                toast.error(err instanceof Error ? err.message : "Erro ao processar vídeo.");
+            } finally {
+                setOptimizingProgress(null);
+                if (inputRef.current) inputRef.current.value = "";
+            }
+            return;
+        }
+
+        onFileChange(file, null);
     }
+
+    const isVideo = isVideoUrl(coverUrl);
 
     return (
         <div className="rounded-xl border bg-card p-5 shadow-sm flex flex-col h-full">
@@ -128,17 +160,43 @@ function CoverUpload({
                 className="flex-1 flex items-center justify-center"
             >
                 <div style={maxWidth ? { maxWidth, width: "100%" } : { width: "100%" }}>
-                {coverUrl ? (
+                {optimizingProgress !== null ? (
+                    <div
+                        className="w-full border-2 border-dashed border-primary/40 rounded-lg p-4 flex flex-col items-center justify-center gap-2 bg-muted/40"
+                        style={{ aspectRatio }}
+                    >
+                        <i className="ri-loader-4-line animate-spin text-2xl text-primary" />
+                        <p className="text-xs font-medium text-primary">Otimizando vídeo... {optimizingProgress}%</p>
+                        <div className="h-1.5 w-3/4 rounded-full bg-muted overflow-hidden">
+                            <div
+                                className="h-full bg-primary transition-all duration-200"
+                                style={{ width: `${optimizingProgress}%` }}
+                            />
+                        </div>
+                    </div>
+                ) : coverUrl ? (
                     <div className="space-y-3">
                         <div
                             className="rounded-lg overflow-hidden border bg-muted"
                             style={{ aspectRatio }}
                         >
-                            <img
-                                src={coverUrl}
-                                alt={label}
-                                className="w-full h-full object-cover"
-                            />
+                            {isVideo ? (
+                                <video
+                                    src={coverUrl}
+                                    poster={getVideoPosterUrl(coverUrl)}
+                                    autoPlay
+                                    loop
+                                    muted
+                                    playsInline
+                                    className="w-full h-full object-cover"
+                                />
+                            ) : (
+                                <img
+                                    src={coverUrl}
+                                    alt={label}
+                                    className="w-full h-full object-cover"
+                                />
+                            )}
                         </div>
                         <div className="flex gap-2">
                             <Button
@@ -181,7 +239,7 @@ function CoverUpload({
             <input
                 ref={inputRef}
                 type="file"
-                accept="image/*"
+                accept="image/*,video/mp4,video/webm,video/quicktime"
                 onChange={handleChange}
                 className="hidden"
             />

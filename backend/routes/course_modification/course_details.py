@@ -7,6 +7,7 @@ from db.integration_helpers import get_integration, set_integration
 from models import Admin, Course, Module, Lesson, Document
 import os
 from cache import invalidate_course, cache_delete_pattern
+from services.media_helpers import save_uploaded_media, remove_media_and_poster
 
 course_details_bp = Blueprint('course_details', __name__)
 
@@ -105,25 +106,26 @@ def update_cover(course_id):
 
     for field in ['desktop', 'mobile']:
         file = request.files.get(field)
+        poster = request.files.get(f'{field}_poster')
         removed = request.form.get(f'{field}_removed') == 'true'
         attr = f'cover_{field}'
 
         if file:
-            filename = f"cover_{field}_{course_id}_{datetime.now().strftime('%Y%m%d%H%M%S')}.jpg"
-            file.save(os.path.join('static/uploads', filename))
-            # Remove old file
+            filename = save_uploaded_media(
+                file,
+                f"cover_{field}_{course_id}_{datetime.now().strftime('%Y%m%d%H%M%S')}",
+                'static/uploads',
+                poster_file=poster,
+            )
+            # Remove old file and its paired poster
             old = getattr(course, attr)
             if old:
-                old_path = os.path.join('static/uploads', old)
-                if os.path.exists(old_path):
-                    os.remove(old_path)
+                remove_media_and_poster(old, 'static/uploads')
             setattr(course, attr, filename)
         elif removed:
             old = getattr(course, attr)
             if old:
-                old_path = os.path.join('static/uploads', old)
-                if os.path.exists(old_path):
-                    os.remove(old_path)
+                remove_media_and_poster(old, 'static/uploads')
             setattr(course, attr, None)
 
     db.session.commit()

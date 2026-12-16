@@ -103,6 +103,7 @@ export function CourseModificationPage() {
         formData.append("name", data.name);
         formData.append("unlock_after_days", String(data.unlockAfterDays || 0));
         if (data.imageFile) formData.append("image", data.imageFile);
+        if (data.posterFile) formData.append("poster", data.posterFile);
         if (!data.imagePreview && editingModule?.image) formData.append("image_removed", "true");
 
         try {
@@ -239,10 +240,11 @@ export function CourseModificationPage() {
     }
 
     /* ---- Cover handlers ---- */
-    async function handleCoverChange(type: "desktop" | "mobile", file: File | null) {
+    async function handleCoverChange(type: "desktop" | "mobile", file: File | null, posterFile?: File | null) {
         if (!courseId || !file) return;
         const formData = new FormData();
         formData.append(type, file);
+        if (posterFile) formData.append(`${type}_poster`, posterFile);
         try { await courseModificationService.updateCover(courseId, formData); await refetch(); }
         catch (err) { console.error("Erro ao salvar capa:", err); }
     }

@@ -3,6 +3,7 @@ Shared helpers for file manager routes.
 """
 import os
 from models import Course, Module, Document, Showcase, Promotion, Customization, Lesson
+from services.media_helpers import poster_filename_for
 
 
 def get_referenced_filenames():
@@ -16,6 +17,11 @@ def get_referenced_filenames():
     course_covers_desktop = {c.cover_desktop for c in courses if c.cover_desktop}
     course_covers_mobile = {c.cover_mobile for c in courses if c.cover_mobile}
     module_images = {m.image for m in Module.query.filter(Module.image.isnot(None)).all()}
+
+    # Include paired _poster.webp files for any video covers/modules
+    for media_set in (course_covers_desktop, course_covers_mobile, module_images):
+        posters = {poster_filename_for(f) for f in media_set}
+        media_set.update(p for p in posters if p)
     db_filenames = {d.filename: d for d in Document.query.all()}
     showcase_images = {s.image for s in Showcase.query.filter(Showcase.image.isnot(None)).all()}
     promo_images = {p.media_url for p in Promotion.query.filter(Promotion.media_type == 'image').all()}

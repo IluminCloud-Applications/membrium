@@ -10,6 +10,7 @@ from models import (
 )
 import os
 from cache import invalidate_course
+from services.media_helpers import remove_media_and_poster
 
 crud_courses_bp = Blueprint('courses_crud', __name__)
 
@@ -169,19 +170,16 @@ def delete_course(course_id):
 
                 db.session.delete(lesson)
 
-            # Remove module image
+            # Remove module image/video and paired poster
             if module.image:
-                image_path = os.path.join('static/uploads', module.image)
-                if os.path.exists(image_path):
-                    os.remove(image_path)
+                remove_media_and_poster(module.image, 'static/uploads')
 
             db.session.delete(module)
 
-        # 3. Remove course image
-        if course.image:
-            image_path = os.path.join('static/uploads', course.image)
-            if os.path.exists(image_path):
-                os.remove(image_path)
+        # 3. Remove course image and covers (including paired video posters)
+        for media_file in (course.image, course.cover_desktop, course.cover_mobile):
+            if media_file:
+                remove_media_and_poster(media_file, 'static/uploads')
 
         # 4. Remove from student associations
         db.session.execute(

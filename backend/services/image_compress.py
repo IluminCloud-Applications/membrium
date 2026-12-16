@@ -29,9 +29,9 @@ COMPRESS_SUFFIX = "_compress"
 
 
 def is_compressed(filename: str) -> bool:
-    """Returns True if the file was already processed by this service."""
+    """Returns True if the file was already processed by this service or is a generated video poster."""
     stem = Path(filename).stem
-    return stem.endswith(COMPRESS_SUFFIX)
+    return stem.endswith(COMPRESS_SUFFIX) or stem.endswith("_poster")
 
 
 def is_image(filename: str) -> bool:

@@ -75,6 +75,7 @@ export interface CourseModificationData {
 export interface ModuleFormData {
     name: string;
     imageFile: File | null;
+    posterFile?: File | null;
     imagePreview: string | null;
     hasDelayedUnlock: boolean;
     unlockAfterDays: number;

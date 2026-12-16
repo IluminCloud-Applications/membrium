@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { LessonItem } from "./LessonItem";
 import type { CourseModule } from "@/types/course-modification";
+import { isVideoUrl, getVideoPosterUrl } from "@/utils/mediaUtils";
 
 interface ModuleCardProps {
     module: CourseModule;
@@ -70,10 +71,23 @@ export function ModuleCard({
                         <i className="ri-draggable text-lg" />
                     </div>
 
-                    {/* Module image */}
-                    <div className="flex-shrink-0 h-10 w-10 rounded-lg bg-primary/8 flex items-center justify-center overflow-hidden">
+                    {/* Module image / video poster */}
+                    <div className="flex-shrink-0 h-10 w-10 rounded-lg bg-primary/8 flex items-center justify-center overflow-hidden relative">
                         {module.image ? (
-                            <img src={module.image} alt={module.name} className="h-full w-full object-cover" />
+                            isVideoUrl(module.image) ? (
+                                <>
+                                    <img
+                                        src={getVideoPosterUrl(module.image) || module.image}
+                                        alt={module.name}
+                                        className="h-full w-full object-cover"
+                                    />
+                                    <span className="absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full bg-black/70 text-white flex items-center justify-center">
+                                        <i className="ri-play-fill text-[9px]" />
+                                    </span>
+                                </>
+                            ) : (
+                                <img src={module.image} alt={module.name} className="h-full w-full object-cover" />
+                            )
                         ) : (
                             <i className="ri-folder-3-line text-primary text-lg" />
                         )}
