@@ -112,10 +112,7 @@ export function useLessonUploadQueue(onLessonSaved: () => Promise<void> | void) 
                             },
                         });
                         cloudflareVideoUrl = result.publicUrl;
-                        browserThumbnail = await Promise.race([
-                            thumbPromise,
-                            new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
-                        ]);
+                        browserThumbnail = await thumbPromise;
                     }
 
                     if (controller.signal.aborted) {

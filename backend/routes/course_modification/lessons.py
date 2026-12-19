@@ -125,22 +125,27 @@ def update_lesson(lesson_id):
     lesson.button_link = request.form.get('cta_url') if has_button else None
     lesson.button_delay = _parse_int(request.form.get('cta_delay'))
 
-    # Regenerate thumbnail only when video URL or type changed
+    # Regenerate thumbnail when video URL/type changed, a new thumbnail was uploaded, or thumbnail is missing
     video_changed = (lesson.video_url != old_video_url or lesson.video_type != old_video_type)
-    if video_changed:
+    has_uploaded_thumb = bool(request.files.get('thumbnail') and getattr(request.files.get('thumbnail'), 'filename', ''))
+    needs_thumbnail = video_changed or has_uploaded_thumb or not lesson.thumbnail_url
+
+    if needs_thumbnail:
         if lesson.video_type == 'youtube' and lesson.video_url:
+            _delete_old_thumbnail(lesson)
             lesson.thumbnail_url = youtube_thumbnail_url(lesson.video_url)
         elif lesson.video_type == 'cloudflare' and lesson.video_url:
+            _delete_old_thumbnail(lesson)
             lesson.thumbnail_url = None  # will be set after commit
         else:
+            _delete_old_thumbnail(lesson)
             lesson.thumbnail_url = None
 
     _handle_document_uploads(request, lesson)
     db.session.commit()
 
     # For R2 videos: prefer client-generated thumbnail; fallback to background extraction only if missing
-    if video_changed and lesson.video_type == 'cloudflare' and lesson.video_url:
-        _delete_old_thumbnail(lesson)  # remove old local file if any
+    if needs_thumbnail and lesson.video_type == 'cloudflare' and lesson.video_url:
         uploaded_thumb = save_uploaded_thumbnail(request.files.get('thumbnail'), lesson.id)
         if uploaded_thumb:
             lesson.thumbnail_url = uploaded_thumb
@@ -347,7 +352,7 @@ def _parse_int(value):
 def _delete_old_thumbnail(lesson: Lesson):
     """Remove the locally stored thumbnail file when the video is replaced."""
     if lesson.thumbnail_url and lesson.thumbnail_url.startswith('/static/uploads/'):
-        filepath = lesson.thumbnail_url.lstrip('/')
+        filepath = lesson.thumbnail_url.split('?', 1)[0].lstrip('/')
         if os.path.exists(filepath):
             try:
                 os.remove(filepath)

@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate, useSearchParams } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { MemberHomePage, MemberProfilePage, LessonPlayerPage } from "@/pages/member";
 import { PreviewProvider } from "@/contexts/PreviewContext";
 import { useAuth } from "@/hooks/useAuth";
@@ -7,14 +7,14 @@ import { useAuth } from "@/hooks/useAuth";
  * Student member area routes.
  * Mounted at /member/*
  *
- * Supports ?preview=true or admin session for admin preview mode.
+ * Only admins can enter preview mode; ?preview=true in the URL alone
+ * never grants preview mode to students or unauthenticated users.
  *
  * NOTE: Authentication is handled by ProtectedRoute in App.tsx.
  */
 export function MemberRoutes() {
-    const [searchParams] = useSearchParams();
     const { userType } = useAuth();
-    const isPreview = searchParams.get("preview") === "true" || userType === "admin";
+    const isPreview = userType === "admin";
 
     return (
         <PreviewProvider isPreview={isPreview}>

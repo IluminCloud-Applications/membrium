@@ -24,6 +24,7 @@ import io
 import logging
 import os
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 
@@ -131,7 +132,7 @@ def extract_r2_thumbnail(video_url: str, lesson_id: int) -> Optional[str]:
         )
 
         logger.info("Thumbnail saved: %s", out_path)
-        return f"/static/uploads/{out_filename}"
+        return f"/static/uploads/{out_filename}?v={int(time.time())}"
 
     except Exception as exc:
         logger.error("Failed to extract thumbnail for lesson %s: %s", lesson_id, exc)
@@ -221,7 +222,7 @@ def save_uploaded_thumbnail(file_storage, lesson_id: int) -> Optional[str]:
             optimize=True,
         )
         logger.info("Client-generated thumbnail saved: %s", out_path)
-        return f"/static/uploads/{out_filename}"
+        return f"/static/uploads/{out_filename}?v={int(time.time())}"
     except Exception as exc:
         logger.warning("Failed to save uploaded thumbnail for lesson %s: %s", lesson_id, exc)
         return None

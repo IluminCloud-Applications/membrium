@@ -48,7 +48,7 @@ def get_referenced_filenames():
     for l in lessons:
         url = l.thumbnail_url
         if url and url.startswith('/static/uploads/'):
-            filename = url.replace('/static/uploads/', '')
+            filename = url.split('?', 1)[0].replace('/static/uploads/', '')
             lesson_thumbnails.add(filename)
 
     return {
