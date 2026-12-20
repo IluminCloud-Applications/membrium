@@ -16,9 +16,9 @@ export const authService = {
     checkInstall: () =>
         apiClient.get<CheckInstallResponse>("/auth/check-install"),
 
-    /** Check current user session */
+    /** Check current user session (POST prevents CDNs/proxies from ever caching auth state) */
     checkMe: () =>
-        apiClient.get<CheckMeResponse>("/auth/me"),
+        apiClient.post<CheckMeResponse>("/auth/me", {}),
 
     /** Setup (first install) — create admin + platform */
     setup: (data: SetupRequest) =>

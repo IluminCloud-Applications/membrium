@@ -25,6 +25,8 @@ class ApiClient {
                 : { "Content-Type": "application/json" };
 
         const config: RequestInit = {
+            cache: "no-store",
+            credentials: "same-origin",
             ...options,
             headers: finalHeaders,
         };

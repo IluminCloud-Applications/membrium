@@ -55,8 +55,11 @@ def create_app():
         # Never allow CDNs/proxies (e.g. Cloudflare) or browsers to cache API or auth redirects
         if request.path.startswith(('/api/', '/access/')) or request.path == '/':
             response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, private, max-age=0'
+            response.headers['CDN-Cache-Control'] = 'no-store'
+            response.headers['Cloudflare-CDN-Cache-Control'] = 'no-store'
             response.headers['Pragma'] = 'no-cache'
             response.headers['Expires'] = '0'
+            response.headers.add('Vary', 'Cookie')
         return response
 
     # Allow large video uploads (up to 2 GB) for the R2 proxy endpoint

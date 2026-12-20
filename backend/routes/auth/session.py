@@ -6,7 +6,7 @@ from db.utils import check_installation
 session_bp = Blueprint('session', __name__)
 
 
-@session_bp.route('/api/auth/me', methods=['GET'])
+@session_bp.route('/api/auth/me', methods=['GET', 'POST'])
 def api_me():
     """Get current user info (check session)."""
     if 'user_id' not in session:
