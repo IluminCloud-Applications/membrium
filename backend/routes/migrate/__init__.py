@@ -145,13 +145,13 @@ def migrate_single_video(lesson_id):
             raw_len = src_resp.headers.get("Content-Length")
             content_length = int(raw_len) if raw_len and raw_len.isdigit() else None
 
-            # 2. Create YouTube resumable upload session
+            # 2. Create YouTube resumable upload session (description stays in DB for the member area)
             session_result = create_resumable_upload_session(
                 client_id=yt_cfg["client_id"],
                 client_secret=yt_cfg["client_secret"],
                 refresh_token=yt_cfg["refresh_token"],
                 title=lesson.title or f"Aula {lesson.id}",
-                description=lesson.description or "",
+                description="",
                 privacy_status="unlisted",
                 content_type=content_type,
                 content_length=content_length,

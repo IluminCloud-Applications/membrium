@@ -7,6 +7,7 @@ This means ZERO file data passes through our server → no CPU/RAM usage.
 """
 import logging
 import json
+import re
 from google.auth.transport.requests import AuthorizedSession
 from google.oauth2.credentials import Credentials
 
@@ -49,10 +50,17 @@ def create_resumable_upload_session(
 
     authed_session = AuthorizedSession(credentials)
 
+    # YouTube Data API rejects '<' or '>' (e.g. HTML from rich-text descriptions) and enforces length limits
+    clean_title = re.sub(r"<[^>]+>", " ", title or "")
+    clean_title = clean_title.replace("<", "").replace(">", "").strip()[:100] or "Aula"
+
+    clean_desc = re.sub(r"<[^>]+>", " ", description or "")
+    clean_desc = clean_desc.replace("<", "").replace(">", "").strip()[:5000]
+
     metadata = {
         "snippet": {
-            "title": title,
-            "description": description,
+            "title": clean_title,
+            "description": clean_desc,
             "categoryId": category_id,
         },
         "status": {
