@@ -4,6 +4,7 @@ from icalendar import Calendar, Event as ICalEvent
 from models import Event, EventAnalytics
 from db.database import db
 from .auth_helpers import member_or_preview
+from cache import cache_get, cache_set
 
 member_events_bp = Blueprint('member_events', __name__)
 
@@ -11,6 +12,10 @@ member_events_bp = Blueprint('member_events', __name__)
 @member_or_preview
 def get_active_events(student):
     """Returns all currently active events."""
+    cached = cache_get('member:events:active')
+    if cached is not None:
+        return jsonify({'events': cached})
+
     now = datetime.utcnow()
 
     events = Event.query.filter(
@@ -35,6 +40,7 @@ def get_active_events(student):
             'eventDate': event.event_date.isoformat() if event.event_date else '',
         })
 
+    cache_set('member:events:active', result, ttl=60)
     return jsonify({'events': result})
 
 @member_events_bp.route('/events/<int:event_id>/view', methods=['POST'])

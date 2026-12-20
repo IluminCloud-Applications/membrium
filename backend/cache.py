@@ -99,8 +99,27 @@ def invalidate_lesson(course_id, module_id):
     )
 
 
+def invalidate_showcase():
+    cache_delete('member:showcase')
+
+
+def invalidate_promotions():
+    cache_delete('member:promotions:active')
+
+
+def invalidate_events():
+    cache_delete('member:events:active')
+
+
 def invalidate_all_content():
     """Wipe everything — used after bulk operations like image compression."""
-    cache_delete('customization:login_page', 'customization:member_area', 'courses:published')
+    cache_delete(
+        'customization:login_page',
+        'customization:member_area',
+        'courses:published',
+        'member:showcase',
+        'member:promotions:active',
+        'member:events:active',
+    )
     cache_delete_pattern('course:*:detail')
     cache_delete_pattern('module:*:content')

@@ -6,6 +6,7 @@ from werkzeug.utils import secure_filename
 from db.database import db
 from models import Admin, Promotion, PromotionAnalytics
 from sqlalchemy import func
+from cache import invalidate_promotions
 
 crud_bp = Blueprint('promote_crud', __name__)
 
@@ -222,6 +223,7 @@ def create_promotion():
 
         db.session.add(new_promotion)
         db.session.commit()
+        invalidate_promotions()
 
         return jsonify({
             'success': True,
@@ -287,6 +289,7 @@ def update_promotion(id):
         promotion.hide_video_controls = hide_video_controls
 
         db.session.commit()
+        invalidate_promotions()
 
         return jsonify({
             'success': True,
@@ -314,6 +317,7 @@ def delete_promotion(id):
 
         db.session.delete(promotion)
         db.session.commit()
+        invalidate_promotions()
 
         return jsonify({
             'success': True,
@@ -333,6 +337,7 @@ def toggle_promotion(id):
 
     try:
         db.session.commit()
+        invalidate_promotions()
         return jsonify({
             'success': True,
             'message': f'Promoção {"ativada" if promotion.is_active else "desativada"} com sucesso',

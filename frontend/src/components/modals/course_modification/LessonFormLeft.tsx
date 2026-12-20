@@ -51,7 +51,10 @@ export function LessonFormLeft({ form, onChange }: LessonFormLeftProps) {
         setUploadFeedback(null);
 
         try {
-            const res = await youtubeUploadService.uploadSingle(file, title);
+            setUploadFeedback("Enviando para o YouTube: 0%");
+            const res = await youtubeUploadService.uploadSingle(file, title, undefined, (frac) => {
+                setUploadFeedback(`Enviando para o YouTube: ${Math.round(frac * 100)}%`);
+            });
             if (res.success && res.video_url) {
                 onChange("videoUrl", res.video_url);
                 onChange("videoPlatform", "youtube");
@@ -59,8 +62,10 @@ export function LessonFormLeft({ form, onChange }: LessonFormLeftProps) {
             } else {
                 setUploadFeedback(`✗ ${res.message}`);
             }
-        } catch {
-            setUploadFeedback("✗ Erro ao enviar vídeo.");
+        } catch (err) {
+            setUploadFeedback(
+                `✗ ${err instanceof Error ? err.message : "Erro ao enviar vídeo."}`,
+            );
         } finally {
             setUploadingVideo(false);
             if (fileInputRef.current) fileInputRef.current.value = "";

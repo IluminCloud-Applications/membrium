@@ -124,11 +124,15 @@ def get_student_courses(student):
             debounce_seconds=300
         )
 
+        student_course_ids_pre = {c.id for c in student.courses}
         has_principal = any((c.category or 'principal') == 'principal' for c in student.courses)
         if has_principal:
-            bonus_ids = [c['id'] for c in courses_structure if c['category'] == 'bonus']
-            if bonus_ids:
-                for cid in bonus_ids:
+            missing_bonus = [
+                c['id'] for c in courses_structure
+                if c['category'] == 'bonus' and c['id'] not in student_course_ids_pre
+            ]
+            if missing_bonus:
+                for cid in missing_bonus:
                     db.session.execute(
                         text("INSERT INTO student_courses (student_id, course_id) "
                              "VALUES (:sid, :cid) ON CONFLICT DO NOTHING"),

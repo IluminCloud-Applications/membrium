@@ -3,6 +3,7 @@ from functools import wraps
 from datetime import datetime
 from db.database import db
 from models import Admin, Showcase, Course
+from cache import invalidate_showcase
 import os
 
 crud_bp = Blueprint('showcase_crud', __name__)
@@ -69,6 +70,7 @@ def create_showcase_item():
 
         db.session.add(new_item)
         db.session.commit()
+        invalidate_showcase()
 
         return jsonify({'success': True, 'item': serialize_showcase(new_item)})
     except Exception as e:
@@ -94,6 +96,7 @@ def update_showcase_item(item_id):
             item.priority = int(data['priority'])
 
         db.session.commit()
+        invalidate_showcase()
         return jsonify({'success': True, 'item': serialize_showcase(item)})
     except Exception as e:
         db.session.rollback()
@@ -123,6 +126,7 @@ def upload_showcase_image(item_id):
         item.image = filename
 
         db.session.commit()
+        invalidate_showcase()
         return jsonify({'success': True, 'image': filename})
     except Exception as e:
         db.session.rollback()
@@ -143,6 +147,7 @@ def update_showcase_status(item_id):
 
         item.status = new_status
         db.session.commit()
+        invalidate_showcase()
         return jsonify({'success': True, 'status': item.status})
     except Exception as e:
         db.session.rollback()
@@ -164,6 +169,7 @@ def delete_showcase_item(item_id):
 
         db.session.delete(item)
         db.session.commit()
+        invalidate_showcase()
         return jsonify({'success': True})
     except Exception as e:
         db.session.rollback()

@@ -104,11 +104,46 @@ export function BulkUploadModal({
 
         try {
             if (platform === "youtube") {
-                const files = videos.map((v) => v.file);
-                const titles = videos.map((v) => v.title);
-                const res = await youtubeUploadService.uploadBulk(files, titles, moduleId);
-                setResults(res.results);
-                if (res.success) onComplete();
+                // Direct browser-to-YouTube resumable upload (0% server CPU/RAM)
+                const localResults: BulkResult[] = [];
+                let playlistId: string | undefined;
+
+                for (let i = 0; i < videos.length; i++) {
+                    const v = videos[i];
+                    setProgressNote(`Iniciando ${i + 1}/${videos.length}: ${v.title}`);
+                    try {
+                        const res = await youtubeUploadService.uploadDirect(v.file, v.title, {
+                            moduleId,
+                            playlistId,
+                            onProgress: (frac) => {
+                                setProgressNote(
+                                    `Enviando ${i + 1}/${videos.length}: ${v.title} — ${Math.round(frac * 100)}%`
+                                );
+                            },
+                        });
+                        if (res.playlist_id) {
+                            playlistId = res.playlist_id;
+                        }
+                        localResults.push({
+                            index: i,
+                            title: v.title,
+                            success: true,
+                            video_id: res.video_id,
+                            video_url: res.video_url,
+                            lesson_id: res.lesson_id,
+                        });
+                    } catch (err) {
+                        localResults.push({
+                            index: i,
+                            title: v.title,
+                            success: false,
+                            error: err instanceof Error ? err.message : "Erro desconhecido",
+                        });
+                    }
+                }
+                setResults(localResults);
+                setProgressNote(null);
+                if (localResults.some((r) => r.success)) onComplete();
             } else {
                 // Cloudflare R2: per-file presign → PUT → create-lesson, sequentially.
                 // Sequential keeps the public_url ordering stable and avoids hammering R2.

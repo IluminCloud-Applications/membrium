@@ -325,3 +325,148 @@ def upload_bulk():
         'results': results,
         'playlist_id': playlist_id,
     })
+
+
+# ─── Direct Browser-to-YouTube Upload (0% server RAM/bandwidth) ───────
+@youtube_upload_bp.route('/upload/session', methods=['POST'])
+@admin_required
+def create_direct_upload_session():
+    """
+    Create a CORS-enabled resumable upload session on YouTube so the browser
+    can PUT the video bytes directly to Google without passing through this server.
+    """
+    from integrations.youtube.resumable_session import create_resumable_upload_session
+
+    creds, error = _get_youtube_credentials()
+    if error:
+        return jsonify({'success': False, 'message': error}), 400
+
+    data = request.get_json(silent=True) or {}
+    title = (data.get('title') or '').strip()
+    if not title:
+        return jsonify({'success': False, 'message': 'Título é obrigatório.'}), 400
+
+    description = data.get('description') or ''
+    privacy_status = data.get('privacy_status') or 'unlisted'
+    content_type = data.get('content_type') or 'video/*'
+    content_length = data.get('content_length')
+    try:
+        content_length = int(content_length) if content_length is not None else None
+    except (TypeError, ValueError):
+        content_length = None
+
+    origin = request.headers.get('Origin') or request.host_url.rstrip('/')
+
+    result = create_resumable_upload_session(
+        client_id=creds['client_id'],
+        client_secret=creds['client_secret'],
+        refresh_token=creds['refresh_token'],
+        title=title,
+        description=description,
+        privacy_status=privacy_status,
+        origin=origin,
+        content_type=content_type,
+        content_length=content_length,
+    )
+
+    if not result.get('success'):
+        return jsonify({
+            'success': False,
+            'message': result.get('error', 'Falha ao iniciar sessão no YouTube.'),
+        }), 500
+
+    return jsonify({
+        'success': True,
+        'upload_url': result['upload_url'],
+    })
+
+
+@youtube_upload_bp.route('/upload/complete', methods=['POST'])
+@admin_required
+def complete_direct_upload():
+    """
+    Finalize a direct browser-to-YouTube upload:
+    - Optionally associates with an existing lesson (`lesson_id`)
+    - Or creates a new lesson inside `module_id` and adds the video to the module's YouTube playlist.
+    """
+    from integrations.youtube.playlist import get_or_create_playlist, add_video_to_playlist
+    from services.lesson_thumbnail import youtube_thumbnail_url
+    from cache import invalidate_lesson
+
+    data = request.get_json(silent=True) or {}
+    video_id = (data.get('video_id') or '').strip()
+    title = (data.get('title') or '').strip() or 'Aula'
+    lesson_id = data.get('lesson_id')
+    module_id = data.get('module_id')
+    playlist_id = (data.get('playlist_id') or '').strip() or None
+
+    if not video_id:
+        return jsonify({'success': False, 'message': 'video_id é obrigatório.'}), 400
+
+    video_url = f"https://www.youtube.com/watch?v={video_id}"
+    thumbnail = youtube_thumbnail_url(video_url)
+
+    created_lesson_id = None
+    playlist_status = None
+
+    if module_id:
+        module = Module.query.get(int(module_id))
+        if not module:
+            return jsonify({'success': False, 'message': 'Módulo não encontrado.'}), 404
+
+        service, _ = _get_youtube_service()
+        if service:
+            if not playlist_id:
+                try:
+                    course_name = module.course.name if module.course else ""
+                    playlist_description = f'Aulas do módulo "{module.name}"'
+                    if course_name:
+                        playlist_description += f" — Curso: {course_name}"
+                    playlist_id = get_or_create_playlist(
+                        youtube_service=service,
+                        title=module.name,
+                        description=playlist_description,
+                    )
+                except Exception as e:
+                    logger.warning(f"Não foi possível criar/encontrar playlist: {e}")
+
+            if playlist_id:
+                try:
+                    pl_result = add_video_to_playlist(service, playlist_id, video_id)
+                    playlist_status = "added" if pl_result.get("success") else "failed"
+                except Exception as pl_err:
+                    logger.warning(f"Erro ao add vídeo na playlist: {pl_err}")
+                    playlist_status = "failed"
+
+        new_lesson = Lesson(
+            title=title,
+            video_url=video_url,
+            video_type='youtube',
+            thumbnail_url=thumbnail,
+            module=module,
+            order=len(module.lessons) + 1,
+        )
+        db.session.add(new_lesson)
+        db.session.commit()
+        created_lesson_id = new_lesson.id
+        invalidate_lesson(module.course_id, module.id)
+    elif lesson_id:
+        lesson = Lesson.query.get(int(lesson_id))
+        if lesson:
+            lesson.video_url = video_url
+            lesson.video_type = 'youtube'
+            if thumbnail:
+                lesson.thumbnail_url = thumbnail
+            db.session.commit()
+            if lesson.module:
+                invalidate_lesson(lesson.module.course_id, lesson.module_id)
+
+    return jsonify({
+        'success': True,
+        'video_id': video_id,
+        'video_url': video_url,
+        'lesson_id': created_lesson_id,
+        'playlist_id': playlist_id,
+        'playlist_status': playlist_status,
+        'message': f'Vídeo "{title}" enviado com sucesso!',
+    })

@@ -3,6 +3,7 @@ from models import Student, Showcase, ShowcaseAnalytics
 from db.database import db
 from datetime import date
 from .auth_helpers import member_or_preview
+from cache import cache_get, cache_set
 
 member_showcase_bp = Blueprint('member_showcase', __name__)
 
@@ -11,6 +12,10 @@ member_showcase_bp = Blueprint('member_showcase', __name__)
 @member_or_preview
 def get_member_showcases(student):
     """Returns all active showcases for the member area."""
+    cached = cache_get('member:showcase')
+    if cached is not None:
+        return jsonify(cached)
+
     showcases = Showcase.query.filter(
         Showcase.status == 'active'
     ).order_by(Showcase.priority.desc()).all()
@@ -25,6 +30,7 @@ def get_member_showcases(student):
             'url': item.url,
         })
 
+    cache_set('member:showcase', result)
     return jsonify(result)
 
 

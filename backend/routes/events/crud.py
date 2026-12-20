@@ -7,6 +7,7 @@ from db.database import db
 from models import Admin, Event, EventAnalytics
 from sqlalchemy import func
 from . import events_bp
+from cache import invalidate_events
 
 def admin_required(f):
     @wraps(f)
@@ -162,6 +163,7 @@ def create_event():
 
         db.session.add(new_event)
         db.session.commit()
+        invalidate_events()
 
         # Se tiver que enviar agora (opcional: a lógica do usuário pediu na hora que adicionar ou 30 min antes)
         # O scheduler vai rodar se tiver a 30min de começar. Para mandar na hora:
@@ -217,6 +219,7 @@ def update_event(id):
         event.send_whatsapp = str(data.get('sendWhatsapp', event.send_whatsapp)).lower() in ['true', '1', 'yes']
 
         db.session.commit()
+        invalidate_events()
 
         return jsonify({
             'success': True,
@@ -240,6 +243,7 @@ def delete_event(id):
         EventAnalytics.query.filter_by(event_id=id).delete()
         db.session.delete(event)
         db.session.commit()
+        invalidate_events()
         return jsonify({'success': True, 'message': 'Evento excluído com sucesso'})
     except Exception as e:
         db.session.rollback()
@@ -252,6 +256,7 @@ def toggle_event(id):
     event.is_active = not event.is_active
     try:
         db.session.commit()
+        invalidate_events()
         return jsonify({'success': True, 'message': 'Status alterado com sucesso', 'is_active': event.is_active})
     except Exception as e:
         db.session.rollback()

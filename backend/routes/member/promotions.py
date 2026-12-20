@@ -3,6 +3,7 @@ from datetime import datetime, date
 from models import Student, Promotion, PromotionAnalytics
 from db.database import db
 from .auth_helpers import member_or_preview
+from cache import cache_get, cache_set
 
 member_promotions_bp = Blueprint('member_promotions', __name__)
 
@@ -11,6 +12,10 @@ member_promotions_bp = Blueprint('member_promotions', __name__)
 @member_or_preview
 def get_active_promotions(student):
     """Returns all currently active promotions for the member modal queue."""
+    cached = cache_get('member:promotions:active')
+    if cached is not None:
+        return jsonify({'promotions': cached})
+
     now = datetime.utcnow()
 
     promotions = Promotion.query.filter(
@@ -39,6 +44,7 @@ def get_active_promotions(student):
             'hideVideoControls': promo.hide_video_controls,
         })
 
+    cache_set('member:promotions:active', result, ttl=60)
     return jsonify({'promotions': result})
 
 

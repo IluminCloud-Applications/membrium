@@ -24,6 +24,9 @@ def create_resumable_upload_session(
     description: str = "",
     category_id: str = "22",
     privacy_status: str = "unlisted",
+    origin: str | None = None,
+    content_type: str | None = None,
+    content_length: int | None = None,
 ) -> dict:
     """
     Create a resumable upload session on YouTube.
@@ -32,7 +35,8 @@ def create_resumable_upload_session(
     - upload_url: The resumable upload URI for direct browser upload
     - success: bool
 
-    The browser will PUT the raw video bytes to `upload_url`.
+    When `origin` is provided, YouTube binds CORS headers to `upload_url`
+    so the browser can PUT the raw video bytes directly without a proxy.
     """
     credentials = Credentials(
         token=None,
@@ -56,6 +60,15 @@ def create_resumable_upload_session(
         },
     }
 
+    headers = {
+        "Content-Type": "application/json; charset=UTF-8",
+        "X-Upload-Content-Type": content_type or "video/*",
+    }
+    if content_length is not None and content_length > 0:
+        headers["X-Upload-Content-Length"] = str(content_length)
+    if origin:
+        headers["Origin"] = origin
+
     # Initiate a resumable upload — sends only metadata, no file data
     response = authed_session.post(
         YOUTUBE_UPLOAD_URL,
@@ -63,10 +76,7 @@ def create_resumable_upload_session(
             "uploadType": "resumable",
             "part": "snippet,status",
         },
-        headers={
-            "Content-Type": "application/json; charset=UTF-8",
-            "X-Upload-Content-Type": "video/*",
-        },
+        headers=headers,
         data=json.dumps(metadata),
     )
 

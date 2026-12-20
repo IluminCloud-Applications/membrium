@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, lazy, Suspense } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -7,18 +7,19 @@ import {
 } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { LoginPage } from "@/pages/login";
-import { SetupPage } from "@/pages/setup";
-import { MaintenancePage } from "@/pages/maintenance";
 import { QuickAccessPage } from "@/pages/quick-access";
 import { ChangePasswordPage } from "@/pages/change-password";
 import { EventInvitePage } from "@/pages/event/EventInvitePage";
-import { AdminRoutes } from "./routes/AdminRoutes";
-import { MemberRoutes } from "./routes/MemberRoutes";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { AuthRedirect } from "@/components/auth/AuthRedirect";
 import { YouTubeCallbackPage } from "@/pages/settings/YouTubeCallbackPage";
 import { authService } from "@/services/authService";
 import { customizationService } from "@/services/customization";
+
+const SetupPage = lazy(() => import("@/pages/setup").then((m) => ({ default: m.SetupPage })));
+const MaintenancePage = lazy(() => import("@/pages/maintenance").then((m) => ({ default: m.MaintenancePage })));
+const AdminRoutes = lazy(() => import("./routes/AdminRoutes").then((m) => ({ default: m.AdminRoutes })));
+const MemberRoutes = lazy(() => import("./routes/MemberRoutes").then((m) => ({ default: m.MemberRoutes })));
 
 type AppState = "loading" | "setup" | "maintenance" | "ready";
 
@@ -119,16 +120,19 @@ export default function App() {
 
   if (appState === "maintenance") {
     return (
-      <MaintenancePage
-        onReconnected={handleReconnected}
-        checkConnection={checkConnection}
-      />
+      <Suspense fallback={<LoadingScreen />}>
+        <MaintenancePage
+          onReconnected={handleReconnected}
+          checkConnection={checkConnection}
+        />
+      </Suspense>
     );
   }
 
   return (
     <BrowserRouter>
-      <Routes>
+      <Suspense fallback={<LoadingScreen />}>
+        <Routes>
         {appState === "setup" ? (
           <>
             <Route
@@ -195,6 +199,7 @@ export default function App() {
           </>
         )}
       </Routes>
+      </Suspense>
       <Toaster position="top-right" richColors />
     </BrowserRouter>
   );
