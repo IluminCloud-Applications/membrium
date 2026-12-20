@@ -11,7 +11,9 @@ general_bp = Blueprint('settings_general', __name__)
 def admin_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if 'user_id' not in session or not Admin.query.get(session['user_id']):
+        if 'user_id' not in session or session.get('user_type') != 'admin':
+            return jsonify({'error': 'Unauthorized'}), 401
+        if not Admin.query.get(session['user_id']):
             return jsonify({'error': 'Unauthorized'}), 401
         return f(*args, **kwargs)
     return decorated_function

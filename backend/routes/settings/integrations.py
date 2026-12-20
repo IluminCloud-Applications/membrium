@@ -11,7 +11,9 @@ integrations_bp = Blueprint('settings_integrations', __name__)
 def admin_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if 'user_id' not in session or not Admin.query.get(session['user_id']):
+        if 'user_id' not in session or session.get('user_type') != 'admin':
+            return jsonify({'success': False, 'message': 'Não autorizado'}), 401
+        if not Admin.query.get(session['user_id']):
             return jsonify({'success': False, 'message': 'Não autorizado'}), 401
         return f(*args, **kwargs)
     return decorated_function

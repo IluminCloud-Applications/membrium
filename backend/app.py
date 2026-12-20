@@ -1,6 +1,6 @@
 import os
 import logging
-from flask import Flask
+from flask import Flask, request
 from flask_cors import CORS
 
 if not logging.getLogger().handlers:
@@ -42,8 +42,22 @@ def create_app():
     """Application factory pattern"""
     app = Flask(__name__)
 
-    # CORS — allow frontend dev server
-    CORS(app, resources={r"/api/*": {"origins": "*"}}, supports_credentials=True)
+    # CORS — restrict credentialed cross-origin requests to explicit origins (same-origin doesn't need CORS)
+    cors_origins = [
+        o.strip() for o in os.environ.get(
+            "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+        ).split(",") if o.strip()
+    ]
+    CORS(app, resources={r"/api/*": {"origins": cors_origins}}, supports_credentials=True)
+
+    @app.after_request
+    def add_security_and_cache_headers(response):
+        # Never allow CDNs/proxies (e.g. Cloudflare) or browsers to cache API or auth redirects
+        if request.path.startswith(('/api/', '/access/')) or request.path == '/':
+            response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, private, max-age=0'
+            response.headers['Pragma'] = 'no-cache'
+            response.headers['Expires'] = '0'
+        return response
 
     # Allow large video uploads (up to 2 GB) for the R2 proxy endpoint
     app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024 * 1024  # 2 GB

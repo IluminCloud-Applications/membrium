@@ -48,26 +48,11 @@ def _get_base_url():
 
 @password_bp.route('/api/auth/reset-password', methods=['POST'])
 def api_reset_password():
-    """Reset student password (from login modal — direct reset)."""
-    data = request.json
-    if not data:
-        return jsonify({'success': False, 'message': 'Dados inválidos'}), 400
-
-    email = data.get('email', '').strip()
-    new_password = data.get('newPassword', '')
-
-    if not email or not new_password:
-        return jsonify({'success': False, 'message': 'E-mail e nova senha são obrigatórios'}), 400
-
-    student = Student.query.filter_by(email=email).first()
-    if not student:
-        return jsonify({'success': False, 'message': 'Email não encontrado'}), 404
-
-    hashed_password = generate_password_hash(new_password)
-    student.password = hashed_password
-    db.session.commit()
-
-    return jsonify({'success': True, 'message': 'Senha redefinida com sucesso!'})
+    """Disabled insecure unauthenticated password reset — use forgot-password + change-password."""
+    return jsonify({
+        'success': False,
+        'message': 'Redefinição direta desativada. Use a recuperação de senha por e-mail.',
+    }), 403
 
 
 @password_bp.route('/api/auth/forgot-password', methods=['POST'])
