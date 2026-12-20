@@ -36,6 +36,7 @@ from routes.combos import combos_bp
 from routes.tracking import tracking_bp
 from routes.external_api import external_api_bp
 from routes.comments import comments_bp
+from routes.migrate import migrate_bp
 
 
 def create_app():
@@ -92,6 +93,7 @@ def create_app():
     app.register_blueprint(tracking_bp)
     app.register_blueprint(external_api_bp)
     app.register_blueprint(comments_bp)
+    app.register_blueprint(migrate_bp)
 
 
     # Ensure upload directory exists

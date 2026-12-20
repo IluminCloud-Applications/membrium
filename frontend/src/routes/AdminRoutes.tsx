@@ -15,6 +15,7 @@ import { SettingsGeneralPage, IntegrationsPage, AIPage } from "@/pages/settings"
 import { UsersPage } from "@/pages/settings/UsersPage";
 import { CustomizationPage } from "@/pages/customization";
 import { CourseModificationPage } from "@/pages/course_modification";
+import { MigratePage } from "@/pages/migrate";
 import { dashboardService, type UserInfo } from "@/services/dashboard";
 
 interface AdminRoutesProps {
@@ -75,6 +76,8 @@ export function AdminRoutes({ platformName }: AdminRoutesProps) {
                 <Route path="configuracoes/integracoes" element={<IntegrationsPage />} />
                 <Route path="configuracoes/ia" element={<AIPage />} />
                 <Route path="configuracoes/usuarios" element={<UsersPage />} />
+                {/* Hidden admin tool — only accessible directly via /admin/migrate */}
+                <Route path="migrate" element={<MigratePage />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/admin" replace />} />
