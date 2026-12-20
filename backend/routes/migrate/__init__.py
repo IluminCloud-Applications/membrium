@@ -165,28 +165,62 @@ def migrate_single_video(lesson_id):
 
             upload_url = session_result["upload_url"]
 
-            # 3. Stream chunks directly from source_url to YouTube (low RAM usage)
-            put_headers = {"Content-Type": content_type}
-            if content_length is not None:
-                put_headers["Content-Length"] = str(content_length)
+            # 3. Upload to YouTube using official 8 MB Content-Range chunks (max 8 MB RAM)
+            if content_length is not None and content_length > 0:
+                chunk_target = 8 * 1024 * 1024  # 8 MB (multiple of 256 KB required by Google)
+                buf = bytearray()
+                offset = 0
+                yt_resp = None
 
-            def chunk_generator():
-                for chunk in src_resp.iter_content(chunk_size=1024 * 1024):
-                    if chunk:
-                        yield chunk
+                def _send_range_chunk(chunk_bytes: bytes, start_pos: int):
+                    end_pos = start_pos + len(chunk_bytes) - 1
+                    return http_requests.put(
+                        upload_url,
+                        data=bytes(chunk_bytes),
+                        headers={
+                            "Content-Type": content_type,
+                            "Content-Range": f"bytes {start_pos}-{end_pos}/{content_length}",
+                        },
+                        timeout=(15, 300),
+                    )
 
-            yt_resp = http_requests.put(
-                upload_url,
-                data=chunk_generator(),
-                headers=put_headers,
-                timeout=(15, 600),
-            )
+                for piece in src_resp.iter_content(chunk_size=1024 * 1024):
+                    if not piece:
+                        continue
+                    buf.extend(piece)
+                    while len(buf) >= chunk_target:
+                        part = buf[:chunk_target]
+                        del buf[:chunk_target]
+                        yt_resp = _send_range_chunk(part, offset)
+                        offset += len(part)
+                        if yt_resp.status_code not in (200, 201, 308):
+                            break
+                    if yt_resp is not None and yt_resp.status_code not in (200, 201, 308):
+                        break
 
-            if yt_resp.status_code not in (200, 201):
-                logger.error(f"[migrate] YouTube upload failed ({yt_resp.status_code}): {yt_resp.text}")
+                if buf and (yt_resp is None or yt_resp.status_code == 308):
+                    yt_resp = _send_range_chunk(buf, offset)
+            else:
+                # Unknown Content-Length: let requests use Transfer-Encoding: chunked WITHOUT Content-Length
+                def chunk_generator():
+                    for piece in src_resp.iter_content(chunk_size=1024 * 1024):
+                        if piece:
+                            yield piece
+
+                yt_resp = http_requests.put(
+                    upload_url,
+                    data=chunk_generator(),
+                    headers={"Content-Type": content_type},
+                    timeout=(15, 600),
+                )
+
+            if yt_resp is None or yt_resp.status_code not in (200, 201):
+                status_code = yt_resp.status_code if yt_resp is not None else "N/A"
+                body_text = yt_resp.text if yt_resp is not None else ""
+                logger.error(f"[migrate] YouTube upload failed ({status_code}): {body_text}")
                 return jsonify({
                     "success": False,
-                    "message": f"YouTube retornou erro {yt_resp.status_code} durante o upload.",
+                    "message": f"YouTube retornou erro {status_code} durante o upload.",
                 }), 502
 
             yt_data = yt_resp.json()
